@@ -121,6 +121,25 @@ again() {
 	say "hang of a killed game: $ok of 20 passed"
 }
 
+# Mouse and keyboard of a player: a click into the window, an item of the menu, the console, a command
+input() {
+	local o=$R/input p; mkdir -p "$o"; clang -o "$W/input" input.c -framework ApplicationServices || return
+	cd "$G"; rm -rf logs; ./cstrike_osx -game cstrike -noupdate -noservice -loglevel debug -windowed -w 960 -h 540 -console > "$o/terminal.txt" 2>&1 & p=$!
+	sleep 14; screencapture -x "$o/1-before.png"; "$W/input" click 1000 560 >> "$o/input.txt" 2>&1; sleep 3; screencapture -x "$o/2-clicked.png"
+	"$W/input" key 53; sleep 2; "$W/input" key 50; sleep 2; "$W/input" type "echo keyboard works" ; sleep 2; screencapture -x "$o/3-typed.png"; "$W/input" key 36; sleep 2; "$W/input" type "crash_test"; "$W/input" key 36; sleep 3
+	screencapture -x "$o/4-entered.png"; kill $p; sleep 3; kill -9 $(ps -axo pid,command | awk '/[c]strike_osx/ { print $1 }') 2> /dev/null; cp logs/goldclient.log "$o/game.log"; cd "$HERE"
+	say "input: $(head -1 "$o/input.txt"), frames with focus $(grep -ac 'focus=1' "$o/game.log"), without $(grep -ac 'focus=0' "$o/game.log"), console: $(grep -ac 'keyboard works' "$o/terminal.txt")"
+}
+
+# Time until macOS writes its own report of a crash
+ips() {
+	local s n; cd "$G"; rm -rf logs crashdumps; touch "$W/begin"; ./cstrike_osx -game cstrike -noupdate -noservice -windowed -w 960 -h 540 -nomessagebox +crash_test crash > /dev/null 2>&1 & 
+	for n in $(seq 60); do [ -n "$(ls crashdumps/*.json 2> /dev/null)" ] && break; sleep 1; done; s=$SECONDS
+	for n in $(seq 90); do [ -n "$(find ~/Library/Logs/DiagnosticReports /Library/Logs/DiagnosticReports -name "cstrike_osx*" -newer "$W/begin" 2> /dev/null)" ] && break; sleep 1; done
+	say "report of macOS $((SECONDS - s)) s after the dump: $(find ~/Library/Logs/DiagnosticReports /Library/Logs/DiagnosticReports -name "cstrike_osx*" -newer "$W/begin" 2> /dev/null | head -2 | tr '\n' ' ')"
+	mkdir -p "$R/ips"; find ~/Library/Logs/DiagnosticReports -name "cstrike_osx*" -exec cp {} "$R/ips/" \; ; ls -la ~/Library/Logs/DiagnosticReports > "$R/ips/list.txt" 2>&1; cd "$HERE"
+}
+
 system > "$R/system.txt" 2>&1
 say "$(sw_vers -productVersion) $(sysctl -n machdep.cpu.brand_string), $(sysctl -n hw.ncpu) cores, page $(sysctl -n hw.pagesize), session $(launchctl managername)"
 # File beside the script: the steps of a short run
@@ -130,6 +149,8 @@ for step in ${STEPS:-load units again menu map faults full player}; do
 	load) load ;;
 	units) units ;;
 	again) again ;;
+	input) input ;;
+	ips) ips ;;
 	fatal) game fault-fatal 40 -nomessagebox +crash_test fatal ;;
 	menu)
 		game menu-default 28
