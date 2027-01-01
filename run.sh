@@ -107,7 +107,8 @@ player() {
 	sleep 30; screencapture -x "$o/screen.png"
 	for p in $(ps -axo pid,command | awk '/[c]strike_osx/ { print $1 }'); do sample $p 1 -file "$o/sample-$p.txt" > /dev/null 2>&1; done
 	kill $(ps -axo pid,command | awk '/[c]strike_osx/ { print $1 }') 2> /dev/null
-	for n in $(seq 40); do [ -f "$W/p.end" ] && break; sleep 1; done
+	# start.command waits for the report of macOS after a game that was killed
+	for n in $(seq 80); do [ -f "$W/p.end" ] && break; sleep 1; done
 	z=$(ls ~/Desktop/GoldClient-report-*.zip 2> /dev/null | head -1)
 	[ -n "$z" ] && ditto -xk "$z" "$o/report"
 	say "player: $((SECONDS - s)) s, report $([ -n "$z" ] && echo made || echo MISSING)"; grep -h "quarantined\|exit code" "$o/report/system.txt" 2> /dev/null | while read -r l; do say "    $l"; done
