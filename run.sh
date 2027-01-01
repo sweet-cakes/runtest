@@ -73,7 +73,7 @@ units() {
 game() {
 	local n=$1 t=$2 o=$R/$1 p s=$SECONDS rc k; shift 2
 	mkdir -p "$o"; cd "$G"; rm -rf logs crashdumps cstrike_downloads/screenshots; touch "$W/begin"
-	./cstrike_osx -game cstrike -noupdate -noservice -loglevel debug -windowed -w 1280 -h 720 "$@" > "$o/terminal.txt" 2>&1 & p=$!
+	./cstrike_osx -game cstrike -noupdate -noservice -loglevel debug ${WINDOW--windowed -w 1280 -h 720} "$@" > "$o/terminal.txt" 2>&1 & p=$!
 	while kill -0 $p 2> /dev/null && [ $((SECONDS - s)) -lt $t ]; do
 		sleep 1
 		k=$((SECONDS - s)); [ $((k % 15)) -eq 12 ] && screencapture -x "$o/screen-$k.png" 2>> "$o/terminal.txt"
@@ -92,9 +92,24 @@ game() {
 	tr -d '\r' < "$o/game.log" | grep -aE "OpenGL context:| Error " | cut -c1-260 | head -6 | while read -r l; do say "    $l"; done
 }
 
+# The way of a player: a quarantined folder, start.command, its report on the desktop
+player() {
+	local o=$R/player p s=$SECONDS z; mkdir -p "$o"; rm -rf "$W/p"; cp -Rc "$G" "$W/p"; rm -rf "$W/p/logs" "$W/p/crashdumps"
+	xattr -rw com.apple.quarantine "0083;00000000;Safari;" "$W/p"; spctl --assess --verbose=4 --type execute "$W/p/cstrike_osx" > "$o/gatekeeper.txt" 2>&1
+	rm -f ~/Desktop/GoldClient-report-*.zip
+	bash "$W/p/start.command" < /dev/null > "$o/screen.txt" 2>&1 & p=$!
+	sleep 30; screencapture -x "$o/screen.png"
+	kill $(ps -axo pid,command | awk '/[c]strike_osx/ { print $1 }') 2> /dev/null
+	wait $p
+	z=$(ls ~/Desktop/GoldClient-report-*.zip 2> /dev/null | head -1)
+	[ -n "$z" ] && ditto -xk "$z" "$o/report"
+	say "player: $((SECONDS - s)) s, report $([ -n "$z" ] && echo made || echo MISSING)"; grep -h "quarantined\|exit code" "$o/report/system.txt" 2> /dev/null | while read -r l; do say "    $l"; done
+	rm -rf "$W/p"
+}
+
 system > "$R/system.txt" 2>&1
 say "$(sw_vers -productVersion) $(sysctl -n machdep.cpu.brand_string), $(sysctl -n hw.ncpu) cores, page $(sysctl -n hw.pagesize), session $(launchctl managername)"
-for step in ${STEPS:-load units menu map faults}; do
+for step in ${STEPS:-load units menu map faults full player}; do
 	case $step in
 	load) load ;;
 	units) units ;;
@@ -102,8 +117,10 @@ for step in ${STEPS:-load units menu map faults}; do
 		game menu-default 28
 		game menu-gl31 20 -gl31 ;;
 	map)
-		game map-gl31 62 -gl31 -maxplayers 20 +cl_disablehtmlmotd 1 +sv_lan 1 +map de_dust2 +exec player.cfg
-		game map-gl21 48 -gl21 -maxplayers 20 +cl_disablehtmlmotd 1 +sv_lan 1 +map de_dust2 +exec player.cfg ;;
+		game map-gl31 62 -gl31 -maxplayers 20 +cl_disablehtmlmotd 1 +sv_lan 1 +sv_cheats 1 +map de_dust2 +exec player.cfg
+		game map-gl21 48 -gl21 -maxplayers 20 +cl_disablehtmlmotd 1 +sv_lan 1 +sv_cheats 1 +map de_dust2 +exec player.cfg ;;
+	full) WINDOW=-fullscreen game map-full 40 -gl31 -maxplayers 20 +cl_disablehtmlmotd 1 +sv_lan 1 +sv_cheats 1 +map de_dust2 +exec player.cfg ;;
+	player) player ;;
 	faults)
 		for k in crash fatal oom; do game fault-$k 40 +crash_test $k; done
 		game fault-hang 100 +exec hang.cfg ;;
