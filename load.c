@@ -1,6 +1,7 @@
 // Loads each library given and tells the error of the loader
 #include <dlfcn.h>
 #include <stdio.h>
+#include <stdlib.h>
 
 int main(int argc, char **argv)
 {
