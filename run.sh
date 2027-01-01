@@ -77,7 +77,7 @@ units() {
 game() {
 	local n=$1 t=$2 o=$R/$1 p s=$SECONDS rc k; shift 2
 	mkdir -p "$o"; cd "$G"; rm -rf logs crashdumps cstrike_downloads/screenshots; touch "$W/begin"
-	./cstrike_osx -game cstrike -noupdate -noservice -loglevel debug ${WINDOW--windowed -w 1280 -h 720} "$@" > "$o/terminal.txt" 2>&1 & p=$!
+	./cstrike_osx -game cstrike -noupdate -noservice -loglevel debug ${WINDOW--windowed -w 960 -h 540} "$@" > "$o/terminal.txt" 2>&1 & p=$!
 	while kill -0 $p 2> /dev/null && [ $((SECONDS - s)) -lt $t ]; do
 		sleep 1
 		k=$((SECONDS - s)); [ $((k % 15)) -eq 12 ] && screencapture -x "$o/screen-$k.png" 2>> "$o/terminal.txt"
@@ -101,22 +101,35 @@ player() {
 	local o=$R/player p s=$SECONDS z; mkdir -p "$o"; rm -rf "$W/p"; cp -Rc "$G" "$W/p"; rm -rf "$W/p/logs" "$W/p/crashdumps"
 	xattr -rw com.apple.quarantine "0083;00000000;Safari;" "$W/p"; spctl --assess --verbose=4 --type execute "$W/p/cstrike_osx" > "$o/gatekeeper.txt" 2>&1
 	rm -f ~/Desktop/GoldClient-report-*.zip
-	bash "$W/p/start.command" < /dev/null > "$o/screen.txt" 2>&1 & p=$!
+	# Terminal as the parent, or this shell where the system lets no script drive Terminal
+	if osascript -e "tell application \"Terminal\" to do script \"bash $W/p/start.command; echo ended > $W/p.end\"" -e 'tell application "Terminal" to activate' > "$o/osascript.txt" 2>&1; then
+		say "  started from Terminal"; p=
+	else
+		say "  Terminal refused: $(head -1 "$o/osascript.txt" | cut -c1-120)"; bash "$W/p/start.command" < /dev/null > "$o/screen.txt" 2>&1 & p=$!
+	fi
 	sleep 30; screencapture -x "$o/screen.png"
 	kill $(ps -axo pid,command | awk '/[c]strike_osx/ { print $1 }') 2> /dev/null
-	wait $p
+	if [ -n "$p" ]; then wait $p; else for n in $(seq 40); do [ -f "$W/p.end" ] && break; sleep 1; done; rm -f "$W/p.end"; fi
 	z=$(ls ~/Desktop/GoldClient-report-*.zip 2> /dev/null | head -1)
 	[ -n "$z" ] && ditto -xk "$z" "$o/report"
 	say "player: $((SECONDS - s)) s, report $([ -n "$z" ] && echo made || echo MISSING)"; grep -h "quarantined\|exit code" "$o/report/system.txt" 2> /dev/null | while read -r l; do say "    $l"; done
 	rm -rf "$W/p"
 }
 
+# Race of a killed process with its exit flag, twenty times
+again() {
+	local i ok=0; cp "$B"/*.dylib "$W/tests/"; cp -R "$B/SDL2.framework" "$W/tests/" 2> /dev/null; cd "$W/tests"
+	for i in $(seq 20); do limit 30 ./unittest -module apprun_test -filter 'AppHangWatch.AHangOutlives*' > "$R/again.$i.log" 2>&1 && ok=$((ok + 1)) && rm "$R/again.$i.log"; done; cd "$HERE"
+	say "hang of a killed game: $ok of 20 passed"
+}
+
 system > "$R/system.txt" 2>&1
 say "$(sw_vers -productVersion) $(sysctl -n machdep.cpu.brand_string), $(sysctl -n hw.ncpu) cores, page $(sysctl -n hw.pagesize), session $(launchctl managername)"
-for step in ${STEPS:-load units menu map faults full player}; do
+for step in ${STEPS:-load units again menu map faults full player}; do
 	case $step in
 	load) load ;;
 	units) units ;;
+	again) again ;;
 	menu)
 		game menu-default 28
 		game menu-gl31 20 -gl31 ;;
