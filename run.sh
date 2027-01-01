@@ -105,6 +105,7 @@ player() {
 	printf '#!/bin/bash\nbash "%s/p/start.command"; touch "%s/p.end"\n' "$W" "$W" > "$W/run.command"; chmod +x "$W/run.command"; rm -f "$W/p.end"
 	open -a Terminal "$W/run.command" > "$o/open.txt" 2>&1 || say "  Terminal not opened: $(head -1 "$o/open.txt")"
 	sleep 30; screencapture -x "$o/screen.png"
+	for p in $(ps -axo pid,command | awk '/[c]strike_osx/ { print $1 }'); do sample $p 1 -file "$o/sample-$p.txt" > /dev/null 2>&1; done
 	kill $(ps -axo pid,command | awk '/[c]strike_osx/ { print $1 }') 2> /dev/null
 	for n in $(seq 40); do [ -f "$W/p.end" ] && break; sleep 1; done
 	z=$(ls ~/Desktop/GoldClient-report-*.zip 2> /dev/null | head -1)
