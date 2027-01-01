@@ -126,9 +126,11 @@ input() {
 	local o=$R/input p; mkdir -p "$o"; clang -o "$W/input" input.c -framework ApplicationServices || return
 	cd "$G"; rm -rf logs; ./cstrike_osx -game cstrike -noupdate -noservice -loglevel debug -windowed -w 960 -h 540 -console > "$o/terminal.txt" 2>&1 & p=$!
 	sleep 14; screencapture -x "$o/1-before.png"; "$W/input" click 1000 560 >> "$o/input.txt" 2>&1; sleep 3; screencapture -x "$o/2-clicked.png"
-	"$W/input" key 53; sleep 2; "$W/input" key 50; sleep 2; "$W/input" type "echo keyboard works" ; sleep 2; screencapture -x "$o/3-typed.png"; "$W/input" key 36; sleep 2; "$W/input" type "crash_test"; "$W/input" key 36; sleep 3
-	screencapture -x "$o/4-entered.png"; kill $p; sleep 3; kill -9 $(ps -axo pid,command | awk '/[c]strike_osx/ { print $1 }') 2> /dev/null; cp logs/goldclient.log "$o/game.log"; cd "$HERE"
-	say "input: $(head -1 "$o/input.txt"), frames with focus $(grep -ac 'focus=1' "$o/game.log"), without $(grep -ac 'focus=0' "$o/game.log"), console: $(grep -ac 'keyboard works' "$o/terminal.txt")"
+	# Entry of the console, a command; Esc, the console key, a command again
+	"$W/input" click 740 658; "$W/input" type "echo first line"; "$W/input" key 36; sleep 2; screencapture -x "$o/3-typed.png"
+	"$W/input" key 53; sleep 2; screencapture -x "$o/4-escape.png"; "$W/input" key 50; sleep 2; screencapture -x "$o/5-grave.png"; "$W/input" type "echo second line"; "$W/input" key 36; sleep 2
+	screencapture -x "$o/6-typed.png"; kill $p; sleep 3; kill -9 $(ps -axo pid,command | awk '/[c]strike_osx/ { print $1 }') 2> /dev/null; cp logs/goldclient.log "$o/game.log"; cd "$HERE"
+	say "input: $(head -1 "$o/input.txt"), frames with focus $(grep -ac 'focus=1' "$o/game.log"), without $(grep -ac 'focus=0' "$o/game.log"), typed: $(grep -aoE '^(first|second) line' "$o/terminal.txt" | sort -u | tr '\n' ' ')"
 }
 
 # Time until macOS writes its own report of a crash
