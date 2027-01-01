@@ -1,0 +1,20 @@
+name: look
+
+# arm64 build through the tools of Apple on an Intel machine
+on:
+  push:
+    branches: [look]
+
+jobs:
+  mac:
+    runs-on: macos-26-intel
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - run: bash look.sh
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: look
+          path: report
+          retention-days: 7
