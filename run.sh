@@ -101,15 +101,12 @@ player() {
 	local o=$R/player p s=$SECONDS z; mkdir -p "$o"; rm -rf "$W/p"; cp -Rc "$G" "$W/p"; rm -rf "$W/p/logs" "$W/p/crashdumps"
 	xattr -rw com.apple.quarantine "0083;00000000;Safari;" "$W/p"; spctl --assess --verbose=4 --type execute "$W/p/cstrike_osx" > "$o/gatekeeper.txt" 2>&1
 	rm -f ~/Desktop/GoldClient-report-*.zip
-	# Terminal as the parent, or this shell where the system lets no script drive Terminal
-	if osascript -e "tell application \"Terminal\" to do script \"bash $W/p/start.command; echo ended > $W/p.end\"" -e 'tell application "Terminal" to activate' > "$o/osascript.txt" 2>&1; then
-		say "  started from Terminal"; p=
-	else
-		say "  Terminal refused: $(head -1 "$o/osascript.txt" | cut -c1-120)"; bash "$W/p/start.command" < /dev/null > "$o/screen.txt" 2>&1 & p=$!
-	fi
+	# In a window of Terminal, as a player does; the copy outside of the folder holds no quarantine
+	printf '#!/bin/bash\nbash "%s/p/start.command"; touch "%s/p.end"\n' "$W" "$W" > "$W/run.command"; chmod +x "$W/run.command"; rm -f "$W/p.end"
+	open -a Terminal "$W/run.command" > "$o/open.txt" 2>&1 || say "  Terminal not opened: $(head -1 "$o/open.txt")"
 	sleep 30; screencapture -x "$o/screen.png"
 	kill $(ps -axo pid,command | awk '/[c]strike_osx/ { print $1 }') 2> /dev/null
-	if [ -n "$p" ]; then wait $p; else for n in $(seq 40); do [ -f "$W/p.end" ] && break; sleep 1; done; rm -f "$W/p.end"; fi
+	for n in $(seq 40); do [ -f "$W/p.end" ] && break; sleep 1; done
 	z=$(ls ~/Desktop/GoldClient-report-*.zip 2> /dev/null | head -1)
 	[ -n "$z" ] && ditto -xk "$z" "$o/report"
 	say "player: $((SECONDS - s)) s, report $([ -n "$z" ] && echo made || echo MISSING)"; grep -h "quarantined\|exit code" "$o/report/system.txt" 2> /dev/null | while read -r l; do say "    $l"; done
@@ -125,11 +122,14 @@ again() {
 
 system > "$R/system.txt" 2>&1
 say "$(sw_vers -productVersion) $(sysctl -n machdep.cpu.brand_string), $(sysctl -n hw.ncpu) cores, page $(sysctl -n hw.pagesize), session $(launchctl managername)"
+# File beside the script: the steps of a short run
+[ -s steps ] && STEPS=$(cat steps)
 for step in ${STEPS:-load units again menu map faults full player}; do
 	case $step in
 	load) load ;;
 	units) units ;;
 	again) again ;;
+	fatal) game fault-fatal 40 -nomessagebox +crash_test fatal ;;
 	menu)
 		game menu-default 28
 		game menu-gl31 20 -gl31 ;;
@@ -139,7 +139,7 @@ for step in ${STEPS:-load units again menu map faults full player}; do
 	full) WINDOW=-fullscreen game map-full 40 -gl31 -maxplayers 20 +cl_disablehtmlmotd 1 +sv_lan 1 +sv_cheats 1 +map de_dust2 +exec player.cfg ;;
 	player) player ;;
 	faults)
-		for k in crash fatal oom; do game fault-$k 40 +crash_test $k; done
+		for k in crash fatal oom; do game fault-$k 40 -nomessagebox +crash_test $k; done
 		game fault-hang 100 +exec hang.cfg ;;
 	esac
 done
