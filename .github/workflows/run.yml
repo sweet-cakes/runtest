@@ -1,9 +1,9 @@
 name: run
 
-# The branch selects the architecture
+# The branch selects the architecture and the system
 on:
   push:
-    branches: [arm64, x86_64]
+    branches: [arm64, x86_64, x86_64-26]
 
 jobs:
   mac:
@@ -11,7 +11,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: ${{ fromJSON(github.ref_name == 'arm64' && '["macos-latest", "macos-15", "macos-26"]' || '["macos-15-intel"]') }}
+        os: ${{ fromJSON(github.ref_name == 'arm64' && '["macos-latest", "macos-15", "macos-26"]' || github.ref_name == 'x86_64-26' && '["macos-26-intel"]' || '["macos-15-intel"]') }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     steps:
@@ -19,7 +19,7 @@ jobs:
 
       - name: Archive
         run: |
-          curl -fsSL -o game.tar.xz "https://github.com/$GITHUB_REPOSITORY/releases/download/build/game-$GITHUB_REF_NAME.tar.xz"
+          curl -fsSL -o game.tar.xz "https://github.com/$GITHUB_REPOSITORY/releases/download/build/game-${GITHUB_REF_NAME%-26}.tar.xz"
           shasum -a 256 game.tar.xz
           mkdir w && tar -xf game.tar.xz -C w
 
