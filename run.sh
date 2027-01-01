@@ -1,7 +1,7 @@
 #!/bin/bash
 # Checks of a build on a real Mac: run.sh <folder with game/ and tests/>. Results: report/, short lines on the terminal
 cd "$(dirname "$0")" || exit 1
-HERE=$PWD; W=$(cd "$1" && pwd) || exit 1; G=$W/game; R=$HERE/report; B=$G/bin/arm64
+HERE=$PWD; W=$(cd "$1" && pwd) || exit 1; G=$W/game; R=$HERE/report; [ -d "$G/bin/arm64" ] && N=arm64 || N=x64; B=$G/bin/$N
 rm -rf "$R"; mkdir -p "$R"
 say() { printf '%s\n' "$*" | tee -a "$R/summary.txt"; }
 
@@ -25,14 +25,15 @@ system() {
 # Signatures as codesign sees them, and every library through the real loader
 load() {
 	local f bad=0 n=0
-	while read -r f; do
+	# Intel needs no signature
+	[ $N = arm64 ] && while read -r f; do
 		file "$f" | grep -q Mach-O || continue
 		n=$((n + 1)); codesign --verify --strict --verbose=2 "$f" >> "$R/codesign.txt" 2>&1 || { bad=$((bad + 1)); say "  signature refused: ${f#$W/}"; }
 	done < <(find "$W" -type f -size +8k \( -name "*.dylib" -o -name "*_osx" -o -name unittest -o -name "SDL*" \))
 	say "signatures: $n files, $bad refused"
 	clang -o "$W/load" load.c -Wl,-rpath,"$B" || return
 	n=0; bad=0
-	for f in "$B"/*.dylib "$G"/cstrike/bin/arm64/*.dylib "$G"/valve/bin/arm64/*.dylib; do
+	for f in "$B"/*.dylib "$G"/cstrike/bin/$N/*.dylib "$G"/valve/bin/$N/*.dylib; do
 		n=$((n + 1)); limit 20 "$W/load" "$f" >> "$R/load.txt" 2>&1 || { bad=$((bad + 1)); say "  not loaded: ${f#$G/}"; }
 	done
 	say "libraries: $n, $bad not loaded"
