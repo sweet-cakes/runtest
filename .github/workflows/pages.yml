@@ -1,0 +1,20 @@
+name: pages
+
+on:
+  push:
+    branches: [pages]
+
+jobs:
+  mac:
+    runs-on: macos-15-intel
+    timeout-minutes: 15
+    steps:
+      - run: |
+          curl -fsSL "https://github.com/$GITHUB_REPOSITORY/releases/download/build/pages-x86_64.tar.xz" | tar -xJf -
+          bash pages.sh bin
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: pages
+          path: report
+          retention-days: 7
