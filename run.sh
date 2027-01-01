@@ -142,16 +142,26 @@ ips() {
 	mkdir -p "$R/ips"; find ~/Library/Logs/DiagnosticReports -name "cstrike_osx*" -exec cp {} "$R/ips/" \; ; ls -la ~/Library/Logs/DiagnosticReports > "$R/ips/list.txt" 2>&1; cd "$HERE"
 }
 
+# A crash under start.command: its report holds the dump and the report of macOS
+crashed() {
+	local o=$R/crashed s=$SECONDS z; mkdir -p "$o"; rm -rf "$W/p"; cp -Rc "$G" "$W/p"; rm -rf "$W/p/logs" "$W/p/crashdumps" ~/Desktop/GoldClient-report-*.zip
+	bash "$W/p/start.command" +crash_test crash < /dev/null > "$o/screen.txt" 2>&1
+	z=$(ls ~/Desktop/GoldClient-report-*.zip 2> /dev/null | head -1); [ -n "$z" ] && ditto -xk "$z" "$o/report"
+	say "crash under start.command: $((SECONDS - s)) s, archive $(du -k "$z" 2> /dev/null | cut -f1) KB, dumps $(ls "$o"/report/crashdumps/*.dmp 2> /dev/null | wc -l | tr -d ' '), reports of macOS $(ls "$o"/report/macos/ 2> /dev/null | wc -l | tr -d ' '), can be started by itself: $([ -x "$W/p/cstrike_osx" ] && echo yes || echo no)"
+	rm -rf "$W/p"
+}
+
 system > "$R/system.txt" 2>&1
 say "$(sw_vers -productVersion) $(sysctl -n machdep.cpu.brand_string), $(sysctl -n hw.ncpu) cores, page $(sysctl -n hw.pagesize), session $(launchctl managername)"
 # File beside the script: the steps of a short run
 [ -s steps ] && STEPS=$(cat steps)
-for step in ${STEPS:-load units again menu map faults full player}; do
+for step in ${STEPS:-load units again input menu map faults full crashed player}; do
 	case $step in
 	load) load ;;
 	units) units ;;
 	again) again ;;
 	input) input ;;
+	crashed) crashed ;;
 	ips) ips ;;
 	fatal) game fault-fatal 40 -nomessagebox +crash_test fatal ;;
 	menu)
