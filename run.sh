@@ -1,0 +1,112 @@
+#!/bin/bash
+# Checks of a build on a real Mac: run.sh <folder with game/ and tests/>. Results: report/, short lines on the terminal
+cd "$(dirname "$0")" || exit 1
+HERE=$PWD; W=$(cd "$1" && pwd) || exit 1; G=$W/game; R=$HERE/report; B=$G/bin/arm64
+rm -rf "$R"; mkdir -p "$R"
+say() { printf '%s\n' "$*" | tee -a "$R/summary.txt"; }
+
+# limit <seconds> <command>...: 137 for a command that did not end in time
+limit() {
+	local t=$1 p w rc; shift
+	"$@" & p=$!
+	( sleep "$t"; kill -9 $p ) > /dev/null 2>&1 & w=$!
+	wait $p; rc=$?
+	kill $w 2> /dev/null; wait $w 2> /dev/null
+	return $rc
+}
+
+system() {
+	sw_vers; uname -a; launchctl managername
+	sysctl hw.model machdep.cpu.brand_string hw.memsize hw.ncpu hw.pagesize vm.swapusage
+	system_profiler SPDisplaysDataType SPAudioDataType
+	csrutil status; spctl --status
+}
+
+# Signatures as codesign sees them, and every library through the real loader
+load() {
+	local f bad=0 n=0
+	while read -r f; do
+		file "$f" | grep -q Mach-O || continue
+		n=$((n + 1)); codesign --verify --strict --verbose=2 "$f" >> "$R/codesign.txt" 2>&1 || { bad=$((bad + 1)); say "  signature refused: ${f#$W/}"; }
+	done < <(find "$W" -type f -size +8k \( -name "*.dylib" -o -name "*_osx" -o -name unittest -o -name "SDL*" \))
+	say "signatures: $n files, $bad refused"
+	clang -o "$W/load" load.c -Wl,-rpath,"$B" || return
+	n=0; bad=0
+	for f in "$B"/*.dylib "$G"/cstrike/bin/arm64/*.dylib "$G"/valve/bin/arm64/*.dylib; do
+		n=$((n + 1)); limit 20 "$W/load" "$f" >> "$R/load.txt" 2>&1 || { bad=$((bad + 1)); say "  not loaded: ${f#$G/}"; }
+	done
+	say "libraries: $n, $bad not loaded"
+}
+
+# One part of a test module in a folder of its own: tests write beside themselves
+part() {
+	local m=$1 n=$2 f=$3 d=$W/t.$2 s=$SECONDS rc
+	cp -Rc "$W/tests" "$d" 2> /dev/null || cp -R "$W/tests" "$d"
+	cd "$d" && limit 240 ./unittest -module "$m" -filter "$f" > "$R/tests/$n.log" 2>&1; rc=$?
+	cd "$HERE"; rm -rf "$d"
+	say "  $n: rc $rc, $((SECONDS - s)) s, $(grep -aE 'tests, .* passed' "$R/tests/$n.log" | tail -1 | sed 's/^[^]]*\] *//')"
+	tr -d '\r' < "$R/tests/$n.log" | grep -aE "^\[ +FAILED +\]" | sort -u | while read -r l; do say "    $l"; done
+}
+
+units() {
+	mkdir -p "$R/tests"; cp "$B"/*.dylib "$W/tests/"; cp -R "$B/SDL2.framework" "$W/tests/"
+	local i=0 m f
+	{
+		for m in tier0_test vstdlib_test tier1_test mathlib_test imagesystem_test vmedia_test telemetry_test vcrashdump_test shaderapi_gl_test shaderapi_vk_test; do printf '%s\t%s\t%s\n' $m $m '*'; done
+		for f in "AppUpdateCrash*;AppUpdateDrop*;AppUpdateEdges*" "AppUpdateFailures*;AppUpdateFaults*;AppUpdateFirstStart*" "AppUpdateForks*;AppUpdateHosts*" \
+			"AppUpdateLayout*;AppUpdateManifestCache*;AppUpdateMissingTag*" "AppUpdateModules*;AppUpdatePak*;AppUpdatePatch*;AppUpdatePlatforms*" \
+			"AppUpdateRequires*;AppUpdateScenario*;AppUpdateSections*" "AppUpdateShowcase*;AppUpdateSigned*;AppUpdateSplit*" \
+			"AppUpdateTagOrder*;AppUpdateTagStates*;AppUpdateTagTarget*;AppUpdateTransaction*" "AppC*;AppD*;AppG*;AppH*;AppI*" "AppL*;AppM*;AppO*;AppR*;AppS*;AppT*;B*;D*;S*;T*;V*"; do
+			i=$((i + 1)); printf '%s\t%s\t%s\n' apprun_test apprun.$i "$f"
+		done
+	} > "$W/parts"
+	# Three cores: three parts at a time
+	while IFS=$'\t' read -r m n f; do
+		while [ "$(jobs -rp | wc -l)" -ge 3 ]; do sleep 0.3; done
+		part "$m" "$n" "$f" &
+	done < "$W/parts"
+	wait
+	say "unit tests: $(cat "$R"/tests/*.log | grep -ac '^\[ *OK \]') passed, $(cat "$R"/tests/*.log | grep -aE '^\[ +FAILED +\]' | sort -u | wc -l | tr -d ' ') failed"
+}
+
+# game <name> <seconds> <arguments>...: a picture of the screen before the end, log, dumps, the report of macOS
+game() {
+	local n=$1 t=$2 o=$R/$1 p s=$SECONDS rc k; shift 2
+	mkdir -p "$o"; cd "$G"; rm -rf logs crashdumps cstrike_downloads/screenshots; touch "$W/begin"
+	./cstrike_osx -game cstrike -noupdate -noservice -loglevel debug -windowed -w 1280 -h 720 "$@" > "$o/terminal.txt" 2>&1 & p=$!
+	while kill -0 $p 2> /dev/null && [ $((SECONDS - s)) -lt $t ]; do
+		sleep 1
+		k=$((SECONDS - s)); [ $((k % 15)) -eq 12 ] && screencapture -x "$o/screen-$k.png" 2>> "$o/terminal.txt"
+	done
+	if kill -0 $p 2> /dev/null; then
+		{ ps -axo pid,ppid,pcpu,rss,etime,command 2> /dev/null || ps -axo pid,ppid,pcpu,etime,command; } | grep "[c]strike_osx" > "$o/processes.txt"
+		for k in $(awk '{ print $1 }' "$o/processes.txt"); do sample $k 1 -file "$o/sample-$k.txt" > /dev/null 2>&1; done
+		kill $p; sleep 4; kill -9 $(ps -axo pid,command | awk '/[c]strike_osx/ { print $1 }') 2> /dev/null; rc="stopped by the check"
+	fi
+	wait $p 2> /dev/null; rc="${rc:-ended by itself, code $?}"
+	[ -d crashdumps ] && sleep 6
+	mkdir -p "$o/macos"; find ~/Library/Logs/DiagnosticReports /Library/Logs/DiagnosticReports -name "cstrike_osx*" -newer "$W/begin" -exec cp {} "$o/macos/" \; 2> /dev/null; rmdir "$o/macos" 2> /dev/null
+	cp logs/goldclient.log "$o/game.log" 2> /dev/null; cp -R crashdumps "$o/" 2> /dev/null; cp -R cstrike_downloads/screenshots "$o/" 2> /dev/null; cp cstrike/logs/* "$o/" 2> /dev/null; rm -rf cstrike/logs
+	cd "$HERE"
+	say "$n: $((SECONDS - s)) s, $rc; dumps $(ls "$o"/crashdumps/*.dmp 2> /dev/null | wc -l | tr -d ' '), errors $(grep -acE ' Error ' "$o/game.log"), warnings $(grep -acE ' Warning ' "$o/game.log")"
+	tr -d '\r' < "$o/game.log" | grep -aE "OpenGL context:| Error " | cut -c1-260 | head -6 | while read -r l; do say "    $l"; done
+}
+
+system > "$R/system.txt" 2>&1
+say "$(sw_vers -productVersion) $(sysctl -n machdep.cpu.brand_string), $(sysctl -n hw.ncpu) cores, page $(sysctl -n hw.pagesize), session $(launchctl managername)"
+for step in ${STEPS:-load units menu map faults}; do
+	case $step in
+	load) load ;;
+	units) units ;;
+	menu)
+		game menu-default 28
+		game menu-gl31 20 -gl31 ;;
+	map)
+		game map-gl31 62 -gl31 -maxplayers 20 +cl_disablehtmlmotd 1 +sv_lan 1 +map de_dust2 +exec player.cfg
+		game map-gl21 48 -gl21 -maxplayers 20 +cl_disablehtmlmotd 1 +sv_lan 1 +map de_dust2 +exec player.cfg ;;
+	faults)
+		for k in crash fatal oom; do game fault-$k 40 +crash_test $k; done
+		game fault-hang 100 +exec hang.cfg ;;
+	esac
+done
+say "done in $SECONDS s"

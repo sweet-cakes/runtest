@@ -1,0 +1,38 @@
+name: run
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: run
+  cancel-in-progress: true
+
+jobs:
+  mac:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15, macos-26]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Archive
+        run: |
+          curl -fsSL -o game.tar.xz "https://github.com/$GITHUB_REPOSITORY/releases/download/build/game.tar.xz"
+          shasum -a 256 game.tar.xz
+          mkdir w && tar -xf game.tar.xz -C w
+
+      - name: Checks
+        run: bash run.sh w
+
+      - name: Report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: report-${{ matrix.os }}
+          path: report
+          retention-days: 7
