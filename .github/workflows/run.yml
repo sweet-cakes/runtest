@@ -1,27 +1,21 @@
 name: run
 
+# The branch selects the architecture
 on:
   push:
-    branches: [main]
-  workflow_dispatch:
+    branches: [arm64, x86_64]
 
 jobs:
   mac:
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - { os: macos-15-intel, arch: x86_64 }
-          - { os: macos-latest, arch: arm64 }
-    name: ${{ matrix.arch }}
-    runs-on: ${{ matrix.os }}
+    name: ${{ github.ref_name }}
+    runs-on: ${{ github.ref_name == 'arm64' && 'macos-latest' || 'macos-15-intel' }}
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
 
       - name: Archive
         run: |
-          curl -fsSL -o game.tar.xz "https://github.com/$GITHUB_REPOSITORY/releases/download/build/game-${{ matrix.arch }}.tar.xz"
+          curl -fsSL -o game.tar.xz "https://github.com/$GITHUB_REPOSITORY/releases/download/build/game-$GITHUB_REF_NAME.tar.xz"
           shasum -a 256 game.tar.xz
           mkdir w && tar -xf game.tar.xz -C w
 
@@ -32,6 +26,6 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: report-${{ matrix.arch }}
+          name: report-${{ github.ref_name }}
           path: report
           retention-days: 7
