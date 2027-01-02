@@ -1,0 +1,32 @@
+name: check
+
+on:
+  push:
+    branches: [check, check-26]
+
+jobs:
+  mac:
+    runs-on: ${{ github.ref_name == 'check-26' && 'macos-26-intel' || 'macos-15-intel' }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { part: a, steps: "system menu map" }
+          - { part: b, steps: "checked full shaders radar" }
+          - { part: c, steps: "bans faults" }
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          U=https://github.com/$GITHUB_REPOSITORY/releases/download/build; mkdir w
+          curl -fsSL "$U/content.tar.xz" | tar -xJf - -C w & curl -fsSL -o game.tar.xz "$U/plain-x86_64.tar.xz"; wait; tar -xf game.tar.xz -C w
+          bash mac-check.sh w/game w "${{ matrix.steps }}"
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: check-${{ matrix.part }}
+          path: |
+            mac-report/summary.txt
+            mac-logs.zip
+            mac-pictures.zip
+          retention-days: 7
