@@ -21,7 +21,7 @@ store_aside() { local f; mkdir -p "$W/store/HTTPStorages" "$W/store/WebKit"; for
 store_back() { local f; [ -n "$ASIDE" ] || return; for f in $STORE; do rm -rf "${HOME:?}/Library/$f"; [ -e "$W/store/$f" ] && mv "$W/store/$f" "$HOME/Library/$f"; done; ASIDE=; }
 
 # Processes of the copy: the launcher, all it has started, and the helper of the pages, which is detached
-tree() { local c; echo "$1"; for c in $(pgrep -P "$1"); do tree "$c"; done; }
+tree() { local c; echo "$1"; for c in $(ps -axo pid=,ppid= | awk -v p="$1" '$2 == p { print $1 }'); do tree "$c"; done; }
 helpers() { pgrep -f "$TAG/game/bin/.*webhelper"; }
 end() { # <launcher> <signal>
 	local all; all=$(tree "$1"); kill "$2" $all 2> /dev/null; sleep 1; kill -0 "$1" 2> /dev/null && { sleep 3; kill -9 $all 2> /dev/null; }; wait "$1" 2> /dev/null
@@ -136,7 +136,7 @@ PY
 			printf '<html><body bgcolor=#222222><font color=#ffa000><h1>Rules of the server</h1><iframe src="http://127.0.0.1:8123/frame-%s" width=500 height=200></iframe></body></html>' $k > "$G/cstrike/motd_frame-$k.txt"; printf 'http://127.0.0.1:8123/%s' $k > "$G/cstrike/motd_$k.txt"
 		done
 		for k in frame-set frame-view set view; do
-			b=$(grep -c PAGE "$o/server.txt"); start bans -maxplayers 2 +sv_lan 1 +motdfile motd_$k.txt +map de_dust2
+			b=$(grep -c PAGE "$o/server.txt"); start bans -maxplayers 2 +sv_lan 1 +cl_disablehtmlmotd 0 +motdfile motd_$k.txt +map de_dust2
 			for n in $(seq 300); do [ "$(grep -c PAGE "$o/server.txt")" -gt "$b" ] && break; sleep 0.2; done; sleep 1.5; end $GAME -9; GAME=; for n in $(seq 50); do helpers > /dev/null || break; sleep 0.2; done; keep bans; mv "$o/game.log" "$o/$k.log"
 		done
 		kill $PAGES; wait $PAGES 2> /dev/null; PAGES=; store_back
