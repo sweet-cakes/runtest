@@ -183,6 +183,12 @@ for step in ${STEPS:-load units again input menu map faults full crashed player}
 	crashed) crashed ;;
 	ips) ips ;;
 	motd) motd ;;
+	mtl)
+		game menu-mtl 28 -metal
+		game map-mtl 62 -metal -maxplayers 20 +cl_disablehtmlmotd 1 +sv_lan 1 +sv_cheats 1 +map de_dust2 +exec player.cfg
+		export MTL_DEBUG_LAYER=1 MTL_DEBUG_LAYER_ERROR_MODE=nslog MTL_DEBUG_LAYER_WARNING_MODE=nslog
+		game map-mtl-checked 75 -metal -maxplayers 20 +cl_disablehtmlmotd 1 +sv_lan 1 +sv_cheats 1 +map de_dust2 +exec player.cfg
+		unset MTL_DEBUG_LAYER MTL_DEBUG_LAYER_ERROR_MODE MTL_DEBUG_LAYER_WARNING_MODE ;;
 	fatal) game fault-fatal 40 -nomessagebox +crash_test fatal ;;
 	menu)
 		game menu-default 28
