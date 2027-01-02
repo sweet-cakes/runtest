@@ -239,6 +239,9 @@ for step in ${STEPS:-load units again input menu map faults full crashed player}
 		export MTL_DEBUG_LAYER=1 MTL_DEBUG_LAYER_ERROR_MODE=nslog MTL_DEBUG_LAYER_WARNING_MODE=nslog
 		game map-mtl-checked 75 -metal -maxplayers 20 +cl_disablehtmlmotd 1 +sv_lan 1 +sv_cheats 1 +map de_dust2 +exec player.cfg
 		unset MTL_DEBUG_LAYER MTL_DEBUG_LAYER_ERROR_MODE MTL_DEBUG_LAYER_WARNING_MODE ;;
+	passes)
+		game passes-metal 75 -metal -maxplayers 20 +cl_disablehtmlmotd 1 +sv_lan 1 +sv_cheats 1 +map de_dust2 +exec player.cfg
+		tr -d '\r' < "$R/passes-metal/game.log" | grep -a "probe:" | cut -c1-420 | while read -r l; do say "    $l"; done ;;
 	fatal) game fault-fatal 40 -nomessagebox +crash_test fatal ;;
 	menu)
 		game menu-default 28
