@@ -2,11 +2,11 @@ name: pages
 
 on:
   push:
-    branches: [pages]
+    branches: [pages, pages-26]
 
 jobs:
   mac:
-    runs-on: macos-15-intel
+    runs-on: ${{ github.ref_name == 'pages-26' && 'macos-26-intel' || 'macos-15-intel' }}
     timeout-minutes: 15
     steps:
       - run: |
