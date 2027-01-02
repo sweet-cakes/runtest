@@ -11,8 +11,8 @@ say "== one file of the game changed"; cp -Rc "$A" "$W/broken.app"; echo x >> "$
 # The player allows the app in System Settings: the mark of the bundle itself goes, those of its files stay
 xattr -d com.apple.quarantine "$A"; say "== marks of a download left inside: $(xattr -r "$A" 2> /dev/null | grep -c quarantine)"
 run() {
-	say "== $1"; s=$SECONDS; df=$(df -k "$HOME" | awk 'NR == 2 { print $4 }'); open "$A" --args -noupdate -noservice -loglevel debug -windowed -w 1280 -h 720 2>&1 | show
-	for n in $(seq 60); do [ -f "$G/logs/goldclient.log" ] && break; sleep 0.5; done; say "    log of the game after $((SECONDS - s)) s, disk used $(((df - $(df -k "$HOME" | awk 'NR == 2 { print $4 }')) / 1024)) MB"; sleep 20; screencapture -x "$R/$2.png"
+	say "== $1"; s=$SECONDS; df=$(df -k "$HOME" | awk 'NR == 2 { print $4 }'); open "$A" --args -noupdate -noservice -loglevel debug -logflush -windowed -w 1280 -h 720 2>&1 | show
+	for n in $(seq 60); do [ -f "$G/logs/goldclient.log" ] && break; sleep 0.5; done; say "    log of the game after $((SECONDS - s)) s, disk used $(((df - $(df -k "$HOME" | awk 'NR == 2 { print $4 }')) / 1024)) MB"; sleep 12; screencapture -x "$R/$2.png"; p=$(pgrep -f "Application Support/GoldClient/cstrike_osx" | tail -1); sudo sample "$p" 2 -file "$R/$2.sample.txt" > /dev/null 2>&1; say "    main thread: $(grep -aoE "in (hw|launcher|steamclient|libSDL2|libSDL2-2.0.0|CoreAudio|AudioToolbox|AudioToolboxCore|libAudioToolboxUtility|caulk|libsystem_kernel)[^)]*\)" "$R/$2.sample.txt" | head -60 | uniq | tr "\n" " " | cut -c1-200)"
 	ps -axo pid,ppid,command | grep -E "[c]strike_osx|[G]oldClient.app|[w]ebhelper" | cut -c1-150 | show
 	lsappinfo list 2> /dev/null | grep -A4 -iE '"GoldClient"|cstrike_osx' | grep -E 'ASN|bundleID|type' | tr -s ' ' | show
 	tr -d '\r' < "$G/logs/goldclient.log" | grep -aE "renderer:| Error | Warning |directories" | cut -c1-200 | head -8 | show
@@ -21,7 +21,11 @@ run() {
 run "first start from the icon" first
 say "== the installed game: $(find "$G" -type f | wc -l | tr -d ' ') files, marks of a download $(xattr -r "$G" 2> /dev/null | grep -c quarantine), unfinished copy $([ -e "$G.part" ] && echo left || echo none)"
 codesign --verify --strict "$A" 2>&1 | head -2 | show; say "    the app is whole after the start: $(codesign --verify --strict "$A" 2> /dev/null && echo yes || echo NO)"
-run "second start" second
+# What the player answers about the microphone, where System Settings keeps it: 2 allowed, 0 refused
+answer() { sudo sqlite3 "$HOME/Library/Application Support/com.apple.TCC/TCC.db" "INSERT OR REPLACE INTO access (service, client, client_type, auth_value, auth_reason, auth_version, indirect_object_identifier, flags) VALUES ('kTCCServiceMicrophone', 'live.goldclient.app', 0, $1, 4, 1, 'UNUSED', 0);" 2>&1 | show; sudo pkill -9 tccd; sleep 1; }
+answer 2; run "second start, the microphone is allowed" allowed
+answer 0; run "third start, the microphone is refused" refused
+sudo sqlite3 "$HOME/Library/Application Support/com.apple.TCC/TCC.db" "DELETE FROM access WHERE client = 'live.goldclient.app';"; sudo pkill -9 tccd
 # A copy that ended half way
 rm -rf "$G"; mkdir -p "$G.part/cstrike"; echo half > "$G.part/cstrike/x"; run "start after an interrupted copy" third; say "    left of it: $([ -e "$G/cstrike/x" ] && echo YES || echo nothing)"
 codesign -dv "$G/cstrike_osx" 2>&1 | head -6 | show; say "done in $SECONDS s"
