@@ -11,7 +11,7 @@ say "== one file of the game changed"; cp -Rc "$A" "$W/broken.app"; echo x >> "$
 # The player allows the app in System Settings: the mark of the bundle itself goes, those of its files stay
 xattr -d com.apple.quarantine "$A"; say "== marks of a download left inside: $(xattr -r "$A" 2> /dev/null | grep -c quarantine)"
 run() {
-	say "== $1"; s=$SECONDS; df=$(df -k "$HOME" | awk 'NR == 2 { print $4 }'); open "$A" 2>&1 | show
+	say "== $1"; s=$SECONDS; df=$(df -k "$HOME" | awk 'NR == 2 { print $4 }'); open "$A" --args -noupdate -noservice -loglevel debug -windowed -w 1280 -h 720 2>&1 | show
 	for n in $(seq 60); do [ -f "$G/logs/goldclient.log" ] && break; sleep 0.5; done; say "    log of the game after $((SECONDS - s)) s, disk used $(((df - $(df -k "$HOME" | awk 'NR == 2 { print $4 }')) / 1024)) MB"; sleep 20; screencapture -x "$R/$2.png"
 	ps -axo pid,ppid,command | grep -E "[c]strike_osx|[G]oldClient.app|[w]ebhelper" | cut -c1-150 | show
 	lsappinfo list 2> /dev/null | grep -A4 -iE '"GoldClient"|cstrike_osx' | grep -E 'ASN|bundleID|type' | tr -s ' ' | show
