@@ -183,6 +183,11 @@ for step in ${STEPS:-load units again input menu map faults full crashed player}
 	crashed) crashed ;;
 	ips) ips ;;
 	motd) motd ;;
+	stills)
+		for k in ${RENDERERS:-gl31 metal}; do
+			game stills-$k 200 -$k -maxplayers 2 +cl_disablehtmlmotd 1 +sv_lan 1 +sv_cheats 1 +map de_dust2 +exec stills.cfg
+			(cd "$R/stills-$k/screenshots" && for f in *.tga; do sips -s format png "$f" --out "${f%.tga}.png" > /dev/null 2>&1 && rm "$f"; done)
+		done ;;
 	mtl)
 		game menu-mtl 28 -metal
 		game map-mtl 62 -metal -maxplayers 20 +cl_disablehtmlmotd 1 +sv_lan 1 +sv_cheats 1 +map de_dust2 +exec player.cfg
