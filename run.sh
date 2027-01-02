@@ -261,6 +261,17 @@ for step in ${STEPS:-load units again input menu map faults full crashed player}
 			game sync$1-buffers$2-map 34 -metal -maxplayers 2 +cl_disablehtmlmotd 1 +sv_lan 1 +gl_vsync $1 +map de_dust2
 			for k in menu map; do tr -d '\r' < "$R/sync$1-buffers$2-$k/game.log" | grep -a "probe:.*frames a second" | tail -3 | sed "s/^.*probe:/sync $1, $2 buffers, $k:/" | while read -r l; do say "    $l"; done; done
 		done; unset GC_DRAWABLES ;;
+	bans)
+		# Ban systems in the game: a frame in the text of the server and a page by its address, the game killed 1.5 s after the page, a new start
+		o=$R/bans; mkdir -p "$o"; python3 cookies.py 8080 > "$o/server.txt" 2>&1 & s=$!; rm -rf ~/Library/WebKit/live.goldclient.webhelper ~/Library/HTTPStorages/live.goldclient.webhelper*
+		for k in 1 2; do printf '<html><body bgcolor=#222222><font color=#ffa000><h1>Rules of the server</h1><iframe src="http://127.0.0.1:8080/frame?step=%s" width=500 height=200></iframe></body></html>' $k > "$G/cstrike/motd_frame$k.txt"; done
+		printf 'http://localhost:8080/ban?bid=7' > "$G/cstrike/motd_ban.txt"; printf 'http://localhost:8080/view' > "$G/cstrike/motd_view.txt"
+		for k in frame1 frame2 ban view; do
+			echo "#### $k" >> "$o/server.txt"; b=$(grep -c PAGE "$o/server.txt"); cd "$G"; rm -rf logs
+			./cstrike_osx -game cstrike -noupdate -noservice -loglevel debug -windowed -w 960 -h 540 -maxplayers 2 +sv_lan 1 +motdfile motd_$k.txt +map de_dust2 > "$o/$k-terminal.txt" 2>&1 & p=$!
+			for n in $(seq 300); do [ "$(grep -c PAGE "$o/server.txt")" -gt $b ] && break; sleep 0.2; done; sleep 1.5; screencapture -x "$o/$k.png"
+			kill -9 $(ps -axo pid,command | awk '/[c]strike_osx/ { print $1 }') 2> /dev/null; for n in $(seq 50); do pgrep -x webhelper > /dev/null || break; sleep 0.2; done; cp logs/goldclient.log "$o/$k.log"; cd "$HERE"
+		done; kill $s; grep -vE "favicon" "$o/server.txt" | while read -r l; do say "    $l"; done ;;
 	radar) for k in metal gl31; do game radar-$k 90 -$k -maxplayers 12 +cl_disablehtmlmotd 1 +sv_lan 1 +sv_cheats 1 +exec radar.cfg; done ;;
 	motdmetal) RENDER=-metal motd ;;
 	nogl)
