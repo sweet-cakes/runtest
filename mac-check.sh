@@ -22,6 +22,8 @@ store_back() { local f; [ -n "$ASIDE" ] || return; for f in $STORE; do rm -rf "$
 
 # Processes of the copy: the launcher, all it has started, and the helper of the pages, which is detached
 tree() { local c; echo "$1"; for c in $(ps -axo pid=,ppid= | awk -v p="$1" '$2 == p { print $1 }'); do tree "$c"; done; }
+# The game itself: the child of the launcher. The helper of the pages is a child of the game
+child() { ps -axo pid=,ppid= | awk -v p="$1" '$2 == p { print $1; exit }'; }
 helpers() { pgrep -f "$TAG/game/bin/.*webhelper"; }
 end() { # <launcher> <signal>
 	local all; all=$(tree "$1"); kill "$2" $all 2> /dev/null; sleep 1; kill -0 "$1" 2> /dev/null && { sleep 3; kill -9 $all 2> /dev/null; }; wait "$1" 2> /dev/null
@@ -106,7 +108,7 @@ for step in $STEPS; do
 		for k in crash fatal oom; do game fault-$k 60 -nomessagebox +crash_test $k; done
 		# The launcher keeps the dump of a hang only when the game ends in it: the game is killed, the launcher is not
 		start fault-hang -nomessagebox +exec check_hang.cfg; for n in $(seq 60); do grep -aq 'dump held' "$G/logs/goldclient.log" 2> /dev/null && break; sleep 1; done
-		kill -9 $(tree $GAME | tail -1); for n in $(seq 30); do kill -0 $GAME 2> /dev/null || break; sleep 1; done; kill -0 $GAME 2> /dev/null && end $GAME -TERM; GAME=; keep fault-hang
+		kill -9 $(child $GAME); for n in $(seq 30); do kill -0 $GAME 2> /dev/null || break; sleep 1; done; kill -0 $GAME 2> /dev/null && end $GAME -TERM; GAME=; keep fault-hang
 		say "fault-hang: dumps $(ls "$OUT"/fault-hang/crashdumps/*.dmp 2> /dev/null | wc -l | tr -d ' ')"; tr -d '\r' < "$OUT/fault-hang/game.log" | grep -aE 'does not answer' | cut -c1-200 | head -3 | while read -r l; do say "    $l"; done ;;
 	bans)
 		# A ban page inside the text of the server and one by its address. The game is killed 1.5 s after the page, the next start looks for the mark
@@ -145,7 +147,7 @@ PY
 		say "    marks of a ban that outlived the game: $n of 7" ;;
 	soak)
 		start soak -mtl $LAN +map de_dust2; sleep 40
-		for n in $(seq ${MINUTES:-60}); do p=$(tree $GAME | tail -1); kill -0 $GAME 2> /dev/null || break; echo "$n min: resident $(($(ps -o rss= -p "$p") / 1024)) MB, $(footprint -p "$p" 2> /dev/null | grep -iE 'phys_footprint:|IOAccelerator|IOSurface' | tr -s ' ' | tr '\n' ';')" >> "$OUT/soak/memory.txt"; sleep 60; done
+		for n in $(seq ${MINUTES:-60}); do p=$(child $GAME); kill -0 $GAME 2> /dev/null || break; echo "$n min: resident $(($(ps -o rss= -p "$p") / 1024)) MB, $(footprint -p "$p" 2> /dev/null | grep -iE 'phys_footprint:|IOAccelerator|IOSurface' | tr -s ' ' | tr '\n' ';')" >> "$OUT/soak/memory.txt"; sleep 60; done
 		kill -0 $GAME 2> /dev/null && alive=yes || alive=NO; end $GAME -TERM; GAME=; keep soak; say "alive at the end: $alive"; sed -n '1p;$p' "$OUT/soak/memory.txt" | while read -r l; do say "    $l"; done ;;
 	*) say "unknown step" ;;
 	esac
