@@ -1,4 +1,4 @@
-// Input of a player through the window server: input click|move <x> <y> | wheel <x> <y> <lines> | key <code> | type <text>
+// Input of a player through the window server: input click|move <x> <y> | wheel <x> <y> <lines> | key <code> | command <code> | type <text>
 #include <ApplicationServices/ApplicationServices.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -34,6 +34,12 @@ int main(int argc, char **argv)
 		CGEventRef event = CGEventCreateScrollWheelEvent(NULL, kCGScrollEventUnitLine, 1, atoi(argv[4]));
 		CGEventPost(kCGHIDEventTap, event); CFRelease(event); usleep(60000);
 	}
+	else if (argc > 2 && !strcmp(argv[1], "command"))
+		for (int down = 1; down >= 0; down--)
+		{
+			CGEventRef event = CGEventCreateKeyboardEvent(NULL, (CGKeyCode)atoi(argv[2]), down);
+			CGEventSetFlags(event, kCGEventFlagMaskCommand); CGEventPost(kCGHIDEventTap, event); CFRelease(event); usleep(60000);
+		}
 	else if (argc > 2 && !strcmp(argv[1], "key")) { Key((CGKeyCode)atoi(argv[2]), 1); Key((CGKeyCode)atoi(argv[2]), 0); }
 	else if (argc > 2 && !strcmp(argv[1], "type"))
 		for (const char *p = argv[2]; *p; p++) { const char *k = strchr(keys, *p); if (k) { Key((CGKeyCode)(k - keys), 1); Key((CGKeyCode)(k - keys), 0); } }

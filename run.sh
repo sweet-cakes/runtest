@@ -170,20 +170,19 @@ motd() {
 	cp ~/Library/Logs/DiagnosticReports/webhelper* "$o/" 2> /dev/null
 }
 
-# A window covered by another one, minimized, back, in full screen: frames that took long in each of the states
+# The window shown, covered by another one, shown again, minimized: frames that took long in each of the states
 window() {
-	local o=$R/window-$1 p n b; mkdir -p "$o"; cd "$G"; rm -rf logs
+	local o=$R/window-$1 p b; mkdir -p "$o"; clang -o "$W/input" input.c -framework ApplicationServices; clang -o "$W/cover" cover.m -framework Cocoa || return
+	cd "$G"; rm -rf logs
 	./cstrike_osx -game cstrike -noupdate -noservice -loglevel debug -windowed -w 960 -h 540 -$1 -maxplayers 2 +cl_disablehtmlmotd 1 +sv_lan 1 +map de_dust2 > "$o/terminal.txt" 2>&1 & p=$!
-	sleep 28; printf 'cover\n' > "$W/cover.txt"
-	state() { b=$(wc -l < logs/goldclient.log); sleep 7; screencapture -x "$o/$2.png"; say "$1 $2: frames over 400 ms $(tail -n +$b logs/goldclient.log | tr -d '\r' | grep -aoE "frame: long ms=[0-9]+" | grep -cE "=[4-9][0-9]{2}$|=[0-9]{4,}$"), $(tail -n +$b logs/goldclient.log | grep -ac "frame: long") long, processor $(ps -o %cpu= -p $(pgrep -x cstrike_osx | tail -1))"; }
-	state $1 shown
-	open -a TextEdit "$W/cover.txt"; sleep 4; osascript -e 'tell application "TextEdit" to set bounds of front window to {0, 0, 1920, 1080}' >> "$o/terminal.txt" 2>&1; sleep 2
-	state $1 covered
-	osascript -e 'tell application "TextEdit" to quit saving no' >> "$o/terminal.txt" 2>&1; sleep 2
-	osascript -e 'tell application "System Events" to set value of attribute "AXMinimized" of window 1 of process "cstrike_osx" to true' >> "$o/terminal.txt" 2>&1; sleep 2
-	state $1 minimized
-	osascript -e 'tell application "System Events" to set value of attribute "AXMinimized" of window 1 of process "cstrike_osx" to false' >> "$o/terminal.txt" 2>&1; sleep 2
-	state $1 back
+	state() {
+		b=$(($(wc -l < logs/goldclient.log) + 1)); sleep 6; screencapture -x "$o/$2.png"
+		say "$1 $2: long frames $(tail -n +$b logs/goldclient.log | grep -ac "frame: long"), over 400 ms $(tail -n +$b logs/goldclient.log | tr -d '\r' | grep -aoE "frame: long ms=[0-9]+" | grep -cE "=([4-9][0-9]{2}|[0-9]{4,})$"), processor $(ps -o %cpu= -p $(pgrep -x cstrike_osx | tail -1))"
+	}
+	sleep 26; "$W/input" click 960 600 > /dev/null; sleep 2; state $1 shown
+	"$W/cover" 10 & sleep 2; state $1 covered; sleep 4
+	"$W/input" click 960 600 > /dev/null; sleep 1; state $1 shown-again
+	"$W/input" command 46 > /dev/null; sleep 3; state $1 minimized
 	kill $p; sleep 3; kill -9 $(ps -axo pid,command | awk '/[c]strike_osx/ { print $1 }') 2> /dev/null; cp logs/goldclient.log "$o/game.log"; cd "$HERE"
 }
 
