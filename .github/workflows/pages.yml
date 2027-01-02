@@ -7,14 +7,18 @@ on:
 jobs:
   mac:
     runs-on: ${{ github.ref_name == 'pages-26' && 'macos-26-intel' || 'macos-15-intel' }}
-    timeout-minutes: 15
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        half: [a, b]
     steps:
       - run: |
           curl -fsSL "https://github.com/$GITHUB_REPOSITORY/releases/download/build/pages-x86_64.tar.xz" | tar -xJf -
-          bash cookies.sh bin
+          bash cookies.sh bin ${{ matrix.half }}
       - if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: pages
+          name: pages-${{ matrix.half }}
           path: report
           retention-days: 7
