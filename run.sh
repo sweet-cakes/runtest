@@ -255,6 +255,12 @@ for step in ${STEPS:-load units again input menu map faults full crashed player}
 			sleep 17; kill $p; sleep 2; kill -9 $(ps -axo pid,command | awk '/[c]strike_osx/ { print $1 }') 2> /dev/null; sleep 1; cp logs/goldclient.log "$R/starts/$i.log"
 			grep -aq "not finished by the GPU" "$R/starts/$i.log" && n=$((n + 1)); grep -aq "shader world" "$R/starts/$i.log" || say "    start $i: the map was not drawn"
 		done; cd "$HERE"; say "starts of a map: ${STARTS:-14}, faults of the GPU in $n" ;;
+	drawables)
+		for v in "1 2" "1 3" "0 2" "0 3"; do set -- $v; export GC_DRAWABLES=$2
+			game sync$1-buffers$2-menu 24 -metal +gl_vsync $1
+			game sync$1-buffers$2-map 34 -metal -maxplayers 2 +cl_disablehtmlmotd 1 +sv_lan 1 +gl_vsync $1 +map de_dust2
+			for k in menu map; do tr -d '\r' < "$R/sync$1-buffers$2-$k/game.log" | grep -a "probe:.*frames a second" | tail -3 | sed "s/^.*probe:/sync $1, $2 buffers, $k:/" | while read -r l; do say "    $l"; done; done
+		done; unset GC_DRAWABLES ;;
 	fatal) game fault-fatal 40 -nomessagebox +crash_test fatal ;;
 	menu)
 		game menu-default 28
