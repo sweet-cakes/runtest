@@ -207,6 +207,7 @@ for step in ${STEPS:-load units again input menu map faults full crashed player}
 		WINDOW=-fullscreen game full-metal 45 -metal -maxplayers 20 +cl_disablehtmlmotd 1 +sv_lan 1 +sv_cheats 1 +map de_dust2 +exec player.cfg ;;
 	modes)
 		export MTL_DEBUG_LAYER=1 MTL_DEBUG_LAYER_ERROR_MODE=nslog
+		[ -n "$RENDERERS" ] && { game modes-$RENDERERS 90 -$RENDERERS -maxplayers 12 +cl_disablehtmlmotd 1 +sv_lan 1 +sv_cheats 1 +exec modes.cfg; continue; }
 		game modes-metal 90 -metal -mtl_shadercheck -maxplayers 12 +cl_disablehtmlmotd 1 +sv_lan 1 +sv_cheats 1 +exec modes.cfg
 		unset MTL_DEBUG_LAYER MTL_DEBUG_LAYER_ERROR_MODE
 		tr -d '\r' < "$R/modes-metal/game.log" | grep -aE "shader check|shader coverage" | cut -c1-200 | while read -r l; do say "    $l"; done
