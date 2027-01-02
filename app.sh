@@ -4,7 +4,9 @@ cd "$(dirname "$0")" || exit 1; HERE=$PWD; W=$(cd "$1" && pwd); R=$HERE/report; 
 say() { printf '%s\n' "$*" | tee -a "$R/summary.txt"; }
 show() { while IFS= read -r l; do say "    ${l:0:230}"; done; }
 say "$(sw_vers -productVersion) $(uname -m)"
-tar -xzf seal.tar.gz -C "$W"; mkdir -p "$A/Contents/Resources"; cp -Rc "$W/game" "$A/Contents/Resources/game"; rm -rf "$G" "$G.part"
+mkdir -p "$A/Contents/Resources"; cp -Rc "$W/game" "$A/Contents/Resources/game"; tar -xzf seal.tar.gz -C "$W"; rm -rf "$G" "$G.part"
+grep -q '"auto_open"' "$A/Contents/Resources/game/platform/config/InGameDialogConfig.vdf" || { say "the list of servers would open: stop"; exit 1; }
+say "== sound devices"; system_profiler SPAudioDataType 2> /dev/null | grep -E "^ {8}[^ ]|Default|Channels|Transport" | show
 say "== seal"; codesign --verify --deep --strict --verbose=2 "$A" 2>&1 | tail -4 | show; codesign -dvv "$A" 2>&1 | grep -E "Identifier|Format|flags|Sealed|Info.plist|TeamID" | show
 say "== gatekeeper, as for a download"; xattr -rw com.apple.quarantine "0083;00000000;Safari;" "$A"; spctl --assess --type execute -vv "$A" 2>&1 | show
 say "== one file of the game changed"; cp -Rc "$A" "$W/broken.app"; echo x >> "$W/broken.app/Contents/Resources/game/cstrike/game.cfg"; codesign --verify --strict "$W/broken.app" 2>&1 | head -2 | show; rm -rf "$W/broken.app"
@@ -19,6 +21,7 @@ run() {
 	pkill -f "Application Support/GoldClient/cstrike_osx"; sleep 3; pkill -9 -f "Application Support/GoldClient"; sleep 1; cp "$G/logs/goldclient.log" "$R/$2.log"; rm -rf "$G/logs"
 }
 run "first start from the icon" first
+say "== the question of the system"; sudo log show --last 2m --style compact --predicate 'process == "tccd" AND (eventMessage CONTAINS "goldclient" OR eventMessage CONTAINS "PROMPT")' 2> /dev/null | grep -iE "prompt|kTCCServiceMicrophone" | tail -12 | cut -c1-330 | show; ps -axo command | grep -iE "[U]serNotificationCenter|[C]oreServicesUIAgent|[u]niversalAccessAuthWarn" | cut -c1-120 | show
 say "== the installed game: $(find "$G" -type f | wc -l | tr -d ' ') files, marks of a download $(xattr -r "$G" 2> /dev/null | grep -c quarantine), unfinished copy $([ -e "$G.part" ] && echo left || echo none)"
 codesign --verify --strict "$A" 2>&1 | head -2 | show; say "    the app is whole after the start: $(codesign --verify --strict "$A" 2> /dev/null && echo yes || echo NO)"
 # What the player answers about the microphone, where System Settings keeps it: 2 allowed, 0 refused

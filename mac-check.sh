@@ -37,7 +37,8 @@ cp -Rc "$SRC" "$G" 2> /dev/null || cp -R "$SRC" "$G"; [ -d "$BUILD/game" ] && cp
 rm -rf "$G/logs" "$G/crashdumps" "$G/cstrike_downloads" "$G/cstrike/logs"; chmod +x "$G/cstrike_osx"; xattr -dr com.apple.quarantine "$G" 2> /dev/null
 
 # No server browser at the start, no team window over the pictures, bots, commands of a check once the map is up
-perl -0pi -e 's/("Servers"\s*\{)/$1\n\t\t"DialogServerBrowser.res"\n\t\t{\n\t\t\t"auto_open"\t\t"0"\n\t\t}/ unless /auto_open/' "$G/platform/config/InGameDialogConfig.vdf"
+perl -0pi -e 's/("auto_open"\s*)"1"/$1"0"/g; s/("Servers"\s*\{)/$1\n\t\t"DialogServerBrowser.res"\n\t\t{\n\t\t\t"auto_open"\t\t"0"\n\t\t}/ unless /auto_open/' "$G/platform/config/InGameDialogConfig.vdf"
+grep -q '"auto_open"[[:space:]]*"0"' "$G/platform/config/InGameDialogConfig.vdf" || { echo "the server browser would open at the start"; exit 1; }
 perl -pi -e 's/^vgui_menus "1"/vgui_menus "0"/' "$G/cstrike/config.cfg"
 printf '\nsv_cheats 1\nbot_enable 1\nbot_join_after_player 0\nbot_quota 12\nbot_quota_mode normal\nmp_freezetime 1\nmp_timelimit 0\nmp_autoteambalance 0\nmp_limitteams 0\ncheck_tour\n' >> "$G/cstrike/listenserver.cfg"
 WAITS='alias w5 "wait;wait;wait;wait;wait"
