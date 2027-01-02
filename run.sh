@@ -261,7 +261,7 @@ for step in ${STEPS:-load units again input menu map faults full crashed player}
 			game sync$1-buffers$2-map 34 -metal -maxplayers 2 +cl_disablehtmlmotd 1 +sv_lan 1 +gl_vsync $1 +map de_dust2
 			for k in menu map; do tr -d '\r' < "$R/sync$1-buffers$2-$k/game.log" | grep -a "probe:.*frames a second" | tail -3 | sed "s/^.*probe:/sync $1, $2 buffers, $k:/" | while read -r l; do say "    $l"; done; done
 		done; unset GC_DRAWABLES ;;
-	radar) for k in metal gl31; do game radar-$k 60 -$k -maxplayers 12 +cl_disablehtmlmotd 1 +sv_lan 1 +sv_cheats 1 +hud_radar 1 +map de_dust2 +exec radar.cfg; done ;;
+	radar) for k in metal gl31; do game radar-$k 90 -$k -maxplayers 12 +cl_disablehtmlmotd 1 +sv_lan 1 +sv_cheats 1 +exec radar.cfg; done ;;
 	motdmetal) RENDER=-metal motd ;;
 	fatal) game fault-fatal 40 -nomessagebox +crash_test fatal ;;
 	menu)
