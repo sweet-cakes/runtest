@@ -242,6 +242,11 @@ for step in ${STEPS:-load units again input menu map faults full crashed player}
 	passes)
 		game passes-metal 75 -metal -maxplayers 20 +cl_disablehtmlmotd 1 +sv_lan 1 +sv_cheats 1 +map de_dust2 +exec player.cfg
 		tr -d '\r' < "$R/passes-metal/game.log" | grep -a "probe:" | cut -c1-420 | while read -r l; do say "    $l"; done ;;
+	first)
+		game first-menu 25 -metal
+		game first-map 75 -metal -maxplayers 20 +cl_disablehtmlmotd 1 +sv_lan 1 +sv_cheats 1 +map de_dust2 +exec player.cfg
+		game first-modes 90 -metal -maxplayers 12 +cl_disablehtmlmotd 1 +sv_lan 1 +sv_cheats 1 +exec modes.cfg
+		for k in menu map modes; do say "  first-$k"; tr -d '\r' < "$R/first-$k/game.log" | grep -a "probe:" | cut -c1-220 | sort -k5 | uniq -c -f4 | tail -12 | while read -r l; do say "    $l"; done; done ;;
 	fatal) game fault-fatal 40 -nomessagebox +crash_test fatal ;;
 	menu)
 		game menu-default 28
