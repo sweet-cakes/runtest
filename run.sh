@@ -203,6 +203,14 @@ for step in ${STEPS:-load units again input menu map faults full crashed player}
 		mkdir -p "$R/tests"; cp "$B"/*.dylib "$W/tests/"; cp -R "$B/SDL2.framework" "$W/tests/"
 		export MTL_DEBUG_LAYER=1 MTL_DEBUG_LAYER_ERROR_MODE=nslog; part shaderapi_mtl_test mtl-checked '*'; unset MTL_DEBUG_LAYER MTL_DEBUG_LAYER_ERROR_MODE
 		part shaderapi_mtl_test mtl '*'; grep -ahE "TESTING|error|Error|FAILED" "$R/tests/mtl.log" | head -20 | while read -r l; do say "    $l"; done ;;
+	more)
+		WINDOW=-fullscreen game full-metal 45 -metal -maxplayers 20 +cl_disablehtmlmotd 1 +sv_lan 1 +sv_cheats 1 +map de_dust2 +exec player.cfg
+		for k in metal gl31; do
+			game movie-$k 60 -$k -maxplayers 2 +cl_disablehtmlmotd 1 +sv_lan 1 +exec movie.cfg
+			mkdir -p "$R/movie-$k/frames"; n=$(find "$G" -name "0*.bmp" | wc -l | tr -d ' '); i=0
+			for f in $(find "$G" -name "0*.bmp" | sort | awk 'NR % 8 == 1' | head -4); do i=$((i + 1)); sips -s format png "$f" --out "$R/movie-$k/frames/$i.png" > /dev/null 2>&1; done
+			say "    frames of the movie: $n"; find "$G" -name "0*.bmp" -delete
+		done ;;
 	window) for k in ${RENDERERS:-metal gl31}; do window $k; done ;;
 	stills)
 		for k in ${RENDERERS:-gl31 metal}; do
