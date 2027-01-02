@@ -158,7 +158,7 @@ motd() {
 	python3 pages.py 8080 > "$o/server.txt" 2>&1 & s=$!
 	printf 'http://127.0.0.1:8080/' > "$G/cstrike/motd_url.txt"; printf 'http://127.0.0.1:81/' > "$G/cstrike/motd_none.txt"
 	printf '<html><body bgcolor=#222222><font color=#ffa000><h1>Rules of the server</h1>Text of the server<br><iframe src="http://127.0.0.1:8080/second" width=400 height=150></iframe></body></html>' > "$G/cstrike/motd_text.txt"
-	for k in ${MOTD:-url text none}; do
+	for k in ${MOTD:-url}; do
 		cd "$G"; rm -rf logs; ./cstrike_osx -game cstrike -noupdate -noservice -loglevel debug -windowed -w 1280 -h 720 -maxplayers 2 +sv_lan 1 +motdfile motd_$k.txt +map de_dust2 > "$o/$k-terminal.txt" 2>&1 & p=$!
 		for n in $(seq 40); do grep -aq "HTML:\|webhelper" logs/goldclient.log 2> /dev/null && [ $n -gt 12 ] && break; sleep 1; done; sleep 6; screencapture -x "$o/$k-1.png"
 		[ $k = url ] && while read -r n x y t; do echo "== $n" >> "$o/server.txt"; "$W/input" $x $y $t >> "$o/input.txt" 2>&1; sleep 1.5; screencapture -x "$o/url-$n.png"; done < "$HERE/clicks"
