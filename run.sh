@@ -56,7 +56,7 @@ units() {
 	mkdir -p "$R/tests"; cp "$B"/*.dylib "$W/tests/"; cp -R "$B/SDL2.framework" "$W/tests/"
 	local i=0 m f
 	{
-		for m in tier0_test vstdlib_test tier1_test mathlib_test imagesystem_test vmedia_test telemetry_test vcrashdump_test shaderapi_gl_test shaderapi_vk_test; do printf '%s\t%s\t%s\n' $m $m '*'; done
+		for m in tier0_test vstdlib_test tier1_test mathlib_test imagesystem_test vmedia_test telemetry_test vcrashdump_test shaderapi_gl_test shaderapi_mtl_test; do printf '%s\t%s\t%s\n' $m $m '*'; done
 		for f in "AppUpdateCrash*;AppUpdateDrop*;AppUpdateEdges*" "AppUpdateFailures*;AppUpdateFaults*;AppUpdateFirstStart*" "AppUpdateForks*;AppUpdateHosts*" \
 			"AppUpdateLayout*;AppUpdateManifestCache*;AppUpdateMissingTag*" "AppUpdateModules*;AppUpdatePak*;AppUpdatePatch*;AppUpdatePlatforms*" \
 			"AppUpdateRequires*;AppUpdateScenario*;AppUpdateSections*" "AppUpdateShowcase*;AppUpdateSigned*;AppUpdateSplit*" \
@@ -183,6 +183,10 @@ for step in ${STEPS:-load units again input menu map faults full crashed player}
 	crashed) crashed ;;
 	ips) ips ;;
 	motd) motd ;;
+	mtltest)
+		mkdir -p "$R/tests"; cp "$B"/*.dylib "$W/tests/"; cp -R "$B/SDL2.framework" "$W/tests/"
+		export MTL_DEBUG_LAYER=1 MTL_DEBUG_LAYER_ERROR_MODE=nslog; part shaderapi_mtl_test mtl-checked '*'; unset MTL_DEBUG_LAYER MTL_DEBUG_LAYER_ERROR_MODE
+		part shaderapi_mtl_test mtl '*'; grep -ahE "TESTING|error|Error|FAILED" "$R/tests/mtl.log" | head -20 | while read -r l; do say "    $l"; done ;;
 	stills)
 		for k in ${RENDERERS:-gl31 metal}; do
 			game stills-$k 200 -$k -maxplayers 2 +cl_disablehtmlmotd 1 +sv_lan 1 +sv_cheats 1 +map de_dust2 +exec stills.cfg
