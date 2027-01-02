@@ -263,6 +263,16 @@ for step in ${STEPS:-load units again input menu map faults full crashed player}
 		done; unset GC_DRAWABLES ;;
 	radar) for k in metal gl31; do game radar-$k 90 -$k -maxplayers 12 +cl_disablehtmlmotd 1 +sv_lan 1 +sv_cheats 1 +exec radar.cfg; done ;;
 	motdmetal) RENDER=-metal motd ;;
+	nogl)
+		# A system without OpenGL: the engine names a file that is not there, and SDL looks for another one
+		gl=/System/Library/Frameworks/OpenGL.framework/Versions/A/OpenGL; h=$(find "$G/bin" -name hw.dylib); cp "$h" "$W/hw.keep"
+		install_name_tool -change $gl /nowhere/OpenGL "$h" 2>&1 | grep -v "invalidate" ; codesign -f -s - "$h" 2> /dev/null; say "  engine asks for: $(otool -L "$h" | grep -i opengl | tr -s ' \t' ' ')"
+		export SDL_OPENGL_LIBRARY=/nowhere/OpenGL
+		game nogl-metal 45 -metal -maxplayers 8 +cl_disablehtmlmotd 1 +sv_lan 1 +map de_dust2
+		vmmap $(cat "$R/nogl-metal/processes.txt" | awk '{ print $1 }' | tail -1) > /dev/null 2>&1; say "  OpenGL among the images of the sample: $(cat "$R"/nogl-metal/sample-*.txt | grep -c "OpenGL.framework")"
+		game nogl-default 25
+		unset SDL_OPENGL_LIBRARY; for k in metal default; do tr -d '\r' < "$R/nogl-$k/game.log" | grep -aE "renderer|OpenGL|mtl: mode| Error " | cut -c1-230 | head -14 | while read -r l; do say "    $l"; done; done
+		mv "$W/hw.keep" "$h" ;;
 	fatal) game fault-fatal 40 -nomessagebox +crash_test fatal ;;
 	menu)
 		game menu-default 28
