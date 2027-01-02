@@ -152,6 +152,24 @@ crashed() {
 	rm -rf "$W/p"
 }
 
+# Message of the day in the game: a page of a server, a text of the server, a server that does not answer. Clicks of a player, what the page saw
+motd() {
+	local o=$R/motd p s k n; mkdir -p "$o"; clang -o "$W/input" input.c -framework ApplicationServices || return
+	python3 pages.py 8080 > "$o/server.txt" 2>&1 & s=$!
+	printf 'http://127.0.0.1:8080/' > "$G/cstrike/motd_url.txt"; printf 'http://127.0.0.1:81/' > "$G/cstrike/motd_none.txt"
+	printf '<html><body bgcolor=#222222><font color=#ffa000><h1>Rules of the server</h1>Text of the server<br><iframe src="http://127.0.0.1:8080/second" width=400 height=150></iframe></body></html>' > "$G/cstrike/motd_text.txt"
+	for k in ${MOTD:-url text none}; do
+		cd "$G"; rm -rf logs; ./cstrike_osx -game cstrike -noupdate -noservice -loglevel debug -windowed -w 1280 -h 720 -maxplayers 2 +sv_lan 1 +motdfile motd_$k.txt +map de_dust2 > "$o/$k-terminal.txt" 2>&1 & p=$!
+		for n in $(seq 40); do grep -aq "HTML:\|webhelper" logs/goldclient.log 2> /dev/null && [ $n -gt 12 ] && break; sleep 1; done; sleep 6; screencapture -x "$o/$k-1.png"
+		[ $k = url ] && while read -r n x y t; do echo "== $n" >> "$o/server.txt"; "$W/input" $x $y $t >> "$o/input.txt" 2>&1; sleep 1.5; screencapture -x "$o/url-$n.png"; done < "$HERE/clicks"
+		{ ps -axo pid,ppid,pcpu,rss,command | grep -iE "[w]ebhelper|[c]strike_osx|[W]ebKit"; } > "$o/$k-processes.txt"
+		kill $p; sleep 4; kill -9 $(ps -axo pid,command | awk '/[c]strike_osx/ { print $1 }') 2> /dev/null; sleep 2; cp logs/goldclient.log "$o/$k.log"; find . -name cef.log -exec cp {} "$o/$k-helper.log" \;
+		say "motd $k: helpers after the game $(pgrep -x webhelper | wc -l | tr -d ' ')"; tr -d '\r' < "$o/$k.log" | grep -aE "HTML|webhelper| Error " | cut -c1-200 | head -8 | while read -r l; do say "    $l"; done
+	done
+	kill $s; cd "$HERE"; grep -aE "PAGE|==" "$o/server.txt" | cut -c1-160 | head -60 | while read -r l; do say "    $l"; done
+	cp ~/Library/Logs/DiagnosticReports/webhelper* "$o/" 2> /dev/null
+}
+
 system > "$R/system.txt" 2>&1
 say "$(sw_vers -productVersion) $(sysctl -n machdep.cpu.brand_string), $(sysctl -n hw.ncpu) cores, page $(sysctl -n hw.pagesize), session $(launchctl managername)"
 # File beside the script: the steps of a short run
@@ -164,6 +182,7 @@ for step in ${STEPS:-load units again input menu map faults full crashed player}
 	input) input ;;
 	crashed) crashed ;;
 	ips) ips ;;
+	motd) motd ;;
 	fatal) game fault-fatal 40 -nomessagebox +crash_test fatal ;;
 	menu)
 		game menu-default 28

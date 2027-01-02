@@ -1,4 +1,4 @@
-// Input of a player through the window server: input click <x> <y> | key <code> | type <text>
+// Input of a player through the window server: input click|move <x> <y> | wheel <x> <y> <lines> | key <code> | type <text>
 #include <ApplicationServices/ApplicationServices.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -25,6 +25,14 @@ int main(int argc, char **argv)
 	{
 		CGPoint at = CGPointMake(atof(argv[2]), atof(argv[3]));
 		Mouse(kCGEventMouseMoved, at); Mouse(kCGEventLeftMouseDown, at); Mouse(kCGEventLeftMouseUp, at);
+	}
+	else if (argc > 3 && !strcmp(argv[1], "move"))
+		Mouse(kCGEventMouseMoved, CGPointMake(atof(argv[2]) + 1, atof(argv[3]))), Mouse(kCGEventMouseMoved, CGPointMake(atof(argv[2]), atof(argv[3])));
+	else if (argc > 4 && !strcmp(argv[1], "wheel"))
+	{
+		Mouse(kCGEventMouseMoved, CGPointMake(atof(argv[2]), atof(argv[3])));
+		CGEventRef event = CGEventCreateScrollWheelEvent(NULL, kCGScrollEventUnitLine, 1, atoi(argv[4]));
+		CGEventPost(kCGHIDEventTap, event); CFRelease(event); usleep(60000);
 	}
 	else if (argc > 2 && !strcmp(argv[1], "key")) { Key((CGKeyCode)atoi(argv[2]), 1); Key((CGKeyCode)atoi(argv[2]), 0); }
 	else if (argc > 2 && !strcmp(argv[1], "type"))
