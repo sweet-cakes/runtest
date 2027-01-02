@@ -170,6 +170,23 @@ motd() {
 	cp ~/Library/Logs/DiagnosticReports/webhelper* "$o/" 2> /dev/null
 }
 
+# A window covered by another one, minimized, back, in full screen: frames that took long in each of the states
+window() {
+	local o=$R/window-$1 p n b; mkdir -p "$o"; cd "$G"; rm -rf logs
+	./cstrike_osx -game cstrike -noupdate -noservice -loglevel debug -windowed -w 960 -h 540 -$1 -maxplayers 2 +cl_disablehtmlmotd 1 +sv_lan 1 +map de_dust2 > "$o/terminal.txt" 2>&1 & p=$!
+	sleep 28; printf 'cover\n' > "$W/cover.txt"
+	state() { b=$(wc -l < logs/goldclient.log); sleep 7; screencapture -x "$o/$2.png"; say "$1 $2: frames over 400 ms $(tail -n +$b logs/goldclient.log | tr -d '\r' | grep -aoE "frame: long ms=[0-9]+" | grep -cE "=[4-9][0-9]{2}$|=[0-9]{4,}$"), $(tail -n +$b logs/goldclient.log | grep -ac "frame: long") long, processor $(ps -o %cpu= -p $(pgrep -x cstrike_osx | tail -1))"; }
+	state $1 shown
+	open -a TextEdit "$W/cover.txt"; sleep 4; osascript -e 'tell application "TextEdit" to set bounds of front window to {0, 0, 1920, 1080}' >> "$o/terminal.txt" 2>&1; sleep 2
+	state $1 covered
+	osascript -e 'tell application "TextEdit" to quit saving no' >> "$o/terminal.txt" 2>&1; sleep 2
+	osascript -e 'tell application "System Events" to set value of attribute "AXMinimized" of window 1 of process "cstrike_osx" to true' >> "$o/terminal.txt" 2>&1; sleep 2
+	state $1 minimized
+	osascript -e 'tell application "System Events" to set value of attribute "AXMinimized" of window 1 of process "cstrike_osx" to false' >> "$o/terminal.txt" 2>&1; sleep 2
+	state $1 back
+	kill $p; sleep 3; kill -9 $(ps -axo pid,command | awk '/[c]strike_osx/ { print $1 }') 2> /dev/null; cp logs/goldclient.log "$o/game.log"; cd "$HERE"
+}
+
 system > "$R/system.txt" 2>&1
 say "$(sw_vers -productVersion) $(sysctl -n machdep.cpu.brand_string), $(sysctl -n hw.ncpu) cores, page $(sysctl -n hw.pagesize), session $(launchctl managername)"
 # File beside the script: the steps of a short run
@@ -187,9 +204,10 @@ for step in ${STEPS:-load units again input menu map faults full crashed player}
 		mkdir -p "$R/tests"; cp "$B"/*.dylib "$W/tests/"; cp -R "$B/SDL2.framework" "$W/tests/"
 		export MTL_DEBUG_LAYER=1 MTL_DEBUG_LAYER_ERROR_MODE=nslog; part shaderapi_mtl_test mtl-checked '*'; unset MTL_DEBUG_LAYER MTL_DEBUG_LAYER_ERROR_MODE
 		part shaderapi_mtl_test mtl '*'; grep -ahE "TESTING|error|Error|FAILED" "$R/tests/mtl.log" | head -20 | while read -r l; do say "    $l"; done ;;
+	window) for k in ${RENDERERS:-metal gl31}; do window $k; done ;;
 	stills)
 		for k in ${RENDERERS:-gl31 metal}; do
-			game stills-$k 200 -$k -maxplayers 2 +cl_disablehtmlmotd 1 +sv_lan 1 +sv_cheats 1 +map de_dust2 +exec stills.cfg
+			WINDOW="-windowed -w 640 -h 360" game stills-$k 330 -$k -maxplayers 2 +cl_disablehtmlmotd 1 +sv_lan 1 +sv_cheats 1 +exec stills.cfg
 			(cd "$R/stills-$k/screenshots" && for f in *.tga; do sips -s format png "$f" --out "${f%.tga}.png" > /dev/null 2>&1 && rm "$f"; done)
 		done ;;
 	mtl)
