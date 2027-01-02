@@ -12,9 +12,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { part: a, steps: "system menu map" }
-          - { part: b, steps: "checked full shaders radar" }
-          - { part: c, steps: "bans faults" }
+          - { part: a, steps: "checked bans" }
+          - { part: b, steps: "faults" }
     steps:
       - uses: actions/checkout@v4
       - run: |

@@ -57,7 +57,7 @@ tour() { # <name> <commands>: map, a player in the game, the commands, the end o
 at() { printf 'setpos %s\nw20\nscreenshot\n' "$1"; }
 tour places "$(at '-832 -800 177 43 0 0'; at '256 2368 -87 255 0 0'; at '1150 2460 133 225 0 0'; at '-1530 2680 37 315 0 0'; at '-400 800 40 90 0 0'; printf 'impulse 100\n+attack\nw20\n-attack\nw5\nscreenshot\n')"
 tour radar "$(printf 'hud_radar 1\n'; at '-832 -800 177 43 0 0'; at '256 2368 -87 255 0 0'; printf 'hud_radar_square 1\nw20\nscreenshot\n')"
-printf '%s\nw60\ncrash_test hang 30\n' "$WAITS" > "$G/cstrike/check_hang.cfg"
+printf '%s\nw60\ncrash_test hang 300\n' "$WAITS" > "$G/cstrike/check_hang.cfg"
 
 # start <name> <arguments>...: the game with the full log; its launcher is $GAME
 start() {
@@ -97,14 +97,17 @@ for step in $STEPS; do
 	map) for k in mtl gl31 gl21; do game map-$k 120 -$k $LAN +exec check_places.cfg; done ;;
 	checked)
 		# Checks of Apple itself on every call of Metal
-		export MTL_DEBUG_LAYER=1 MTL_DEBUG_LAYER_ERROR_MODE=nslog MTL_DEBUG_LAYER_WARNING_MODE=nslog; game map-mtl-checked 150 -mtl $LAN +exec check_places.cfg; unset MTL_DEBUG_LAYER MTL_DEBUG_LAYER_ERROR_MODE MTL_DEBUG_LAYER_WARNING_MODE
-		say "    complaints of Metal: $(grep -acE 'Validation|failed assertion' "$OUT/map-mtl-checked/terminal.txt")"; grep -aE 'Validation|failed assertion' "$OUT/map-mtl-checked/terminal.txt" | sed -E 's/^.*\] //' | cut -c1-200 | sort | uniq -c | sort -rn | head -6 | while read -r l; do say "    $l"; done ;;
+		export MTL_DEBUG_LAYER=1 MTL_DEBUG_LAYER_ERROR_MODE=nslog; game map-mtl-checked 150 -mtl $LAN +exec check_places.cfg; unset MTL_DEBUG_LAYER MTL_DEBUG_LAYER_ERROR_MODE
+		say "    errors found by Metal: $(grep -aE 'Validation|failed assertion' "$OUT/map-mtl-checked/terminal.txt" | grep -avcE 'Validation Enabled')"; grep -a -A2 -E 'Validation|failed assertion' "$OUT/map-mtl-checked/terminal.txt" | grep -avE 'Validation Enabled|^--' | sed -E 's/^.*\] //' | cut -c1-200 | sort | uniq -c | sort -rn | head -8 | while read -r l; do say "    $l"; done ;;
 	full) WINDOW=-fullscreen game full-mtl 120 -mtl $LAN +exec check_places.cfg ;;
 	shaders) game shaders 40 -mtl -mtl_shadercheck; tr -d '\r' < "$OUT/shaders/game.log" | grep -aE 'shader (check|coverage)' | cut -c1-200 | while read -r l; do say "    $l"; done ;;
 	radar) game radar-mtl 120 -mtl $LAN +exec check_radar.cfg ;;
 	faults)
 		for k in crash fatal oom; do game fault-$k 60 -nomessagebox +crash_test $k; done
-		game fault-hang 100 +exec check_hang.cfg ;;
+		# The launcher keeps the dump of a hang only when the game ends in it: the game is killed, the launcher is not
+		start fault-hang -nomessagebox +exec check_hang.cfg; for n in $(seq 60); do grep -aq 'dump held' "$G/logs/goldclient.log" 2> /dev/null && break; sleep 1; done
+		kill -9 $(tree $GAME | tail -1); for n in $(seq 30); do kill -0 $GAME 2> /dev/null || break; sleep 1; done; kill -0 $GAME 2> /dev/null && end $GAME -TERM; GAME=; keep fault-hang
+		say "fault-hang: dumps $(ls "$OUT"/fault-hang/crashdumps/*.dmp 2> /dev/null | wc -l | tr -d ' ')"; tr -d '\r' < "$OUT/fault-hang/game.log" | grep -aE 'does not answer' | cut -c1-200 | head -3 | while read -r l; do say "    $l"; done ;;
 	bans)
 		# A ban page inside the text of the server and one by its address. The game is killed 1.5 s after the page, the next start looks for the mark
 		o=$OUT/bans; mkdir -p "$o"; store_aside; python3 - 8123 > "$o/server.txt" 2>&1 <<'PY' & PAGES=$!
@@ -138,7 +141,8 @@ PY
 		done
 		kill $PAGES; wait $PAGES 2> /dev/null; PAGES=; store_back
 		grep 'view' "$o/server.txt" | while read -r l; do say "    $l"; done
-		grep -q 'GET  /view <- \[hidden script session year\]' "$o/server.txt" && grep -q 'GET  /frame-view <- \[f_none f_script f_year\]' "$o/server.txt" && say "    the marks of a ban outlive the game: yes" || say "    the marks of a ban outlive the game: NO" ;;
+		n=0; for k in f_year f_none f_script; do grep -qE "GET  /frame-view <- .*[[ ]$k[] ]" "$o/server.txt" && n=$((n + 1)); done; for k in year session script hidden; do grep -qE "GET  /view <- .*[[ ]$k[] ]" "$o/server.txt" && n=$((n + 1)); done
+		say "    marks of a ban that outlived the game: $n of 7" ;;
 	soak)
 		start soak -mtl $LAN +map de_dust2; sleep 40
 		for n in $(seq ${MINUTES:-60}); do p=$(tree $GAME | tail -1); kill -0 $GAME 2> /dev/null || break; echo "$n min: resident $(($(ps -o rss= -p "$p") / 1024)) MB, $(footprint -p "$p" 2> /dev/null | grep -iE 'phys_footprint:|IOAccelerator|IOSurface' | tr -s ' ' | tr '\n' ';')" >> "$OUT/soak/memory.txt"; sleep 60; done
