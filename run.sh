@@ -205,6 +205,19 @@ for step in ${STEPS:-load units again input menu map faults full crashed player}
 		part shaderapi_mtl_test mtl '*'; grep -ahE "TESTING|error|Error|FAILED" "$R/tests/mtl.log" | head -20 | while read -r l; do say "    $l"; done ;;
 	more)
 		WINDOW=-fullscreen game full-metal 45 -metal -maxplayers 20 +cl_disablehtmlmotd 1 +sv_lan 1 +sv_cheats 1 +map de_dust2 +exec player.cfg ;;
+	modes)
+		export MTL_DEBUG_LAYER=1 MTL_DEBUG_LAYER_ERROR_MODE=nslog
+		game modes-metal 90 -metal -mtl_shadercheck -maxplayers 12 +cl_disablehtmlmotd 1 +sv_lan 1 +sv_cheats 1 +exec modes.cfg
+		unset MTL_DEBUG_LAYER MTL_DEBUG_LAYER_ERROR_MODE
+		tr -d '\r' < "$R/modes-metal/game.log" | grep -aE "shader check|shader coverage" | cut -c1-200 | while read -r l; do say "    $l"; done
+		grep -avE "unused binding|without draw" "$R/modes-metal/terminal.txt" | grep -aE "Validation|failed assertion" | sed -E 's/^.*\] //' | sort | uniq -c | head -8 | while read -r l; do say "    $l"; done ;;
+	soak)
+		mkdir -p "$R/soak"; cd "$G"; rm -rf logs
+		./cstrike_osx -game cstrike -noupdate -noservice -windowed -w 960 -h 540 -metal -maxplayers 20 +cl_disablehtmlmotd 1 +sv_lan 1 +map de_dust2 > "$R/soak/terminal.txt" 2>&1 & p=$!
+		sleep 40; k=$(pgrep -x cstrike_osx | tail -1)
+		for i in $(seq 9); do say "    soak: $((i * 30 + 10)) s, resident $(($(ps -o rss= -p $k) / 1024)) MB, $(footprint -p $k 2> /dev/null | grep -iE "phys_footprint:|IOAccelerator|IOSurface" | tr -s ' ' | tr '\n' ';' | cut -c1-200)"; sleep 30; done
+		leaks $k 2> /dev/null | grep -E "leaks for|ROOT|MTL|AGX" | head -12 >> "$R/soak/leaks.txt"; say "    $(head -1 "$R/soak/leaks.txt")"
+		kill $p; sleep 3; kill -9 $k 2> /dev/null; cp logs/goldclient.log "$R/soak/game.log"; cd "$HERE" ;;
 	movie)
 		for k in metal; do
 			game movie-$k 60 -$k -maxplayers 2 +cl_disablehtmlmotd 1 +sv_lan 1 +exec movie.cfg
