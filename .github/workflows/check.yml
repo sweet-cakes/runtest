@@ -17,7 +17,7 @@ jobs:
       - uses: actions/checkout@v4
       - run: |
           U=https://github.com/$GITHUB_REPOSITORY/releases/download/build; mkdir w
-          curl -fsSL "$U/content.tar.xz" | tar -xJf - -C w & curl -fsSL -o game.tar.xz "$U/plain-x86_64.tar.xz"; wait; tar -xf game.tar.xz -C w
+          curl -fsSL "$U/content.tar.xz" | tar -xJf - -C w & for n in $(seq 20); do curl -fsSL -o game.tar.xz "$U/plain-x86_64.tar.xz"; [ "$(stat -f %z game.tar.xz)" = 11853628 ] && break; sleep 6; done; [ "$(stat -f %z game.tar.xz)" = 11853628 ]; wait; tar -xf game.tar.xz -C w
           bash mac-check.sh w/game w "${{ matrix.steps }}"
       - if: always()
         uses: actions/upload-artifact@v4
