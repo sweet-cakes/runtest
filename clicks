@@ -1,11 +1,16 @@
-hover move 620 352
-field click 620 394
+focus click 900 650
+field click 620 387
 typed type hello 123
-list click 620 432
-pick click 620 482
-alert click 600 474
+erase key 51
+list click 620 424
+pick click 620 474
+alert click 600 464
 answer key 36
-wheel wheel 960 500 -5
-back wheel 960 500 9
-link click 620 352
+confirm click 709 464
+yes key 36
+paragraph click 700 540
+wheel wheel 960 600 -5
+back wheel 960 600 9
+link click 620 344
+server click 689 404
 ok click 677 756
