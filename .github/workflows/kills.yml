@@ -1,0 +1,20 @@
+name: kills
+
+on:
+  push:
+    branches: [kills, kills-26]
+
+jobs:
+  mac:
+    runs-on: ${{ github.ref_name == 'kills-26' && 'macos-26-intel' || 'macos-15-intel' }}
+    timeout-minutes: 10
+    steps:
+      - run: |
+          curl -fsSL "https://github.com/$GITHUB_REPOSITORY/releases/download/build/kills-x86_64.tar.xz" | tar -xJf -
+          bash kills.sh bin
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: kills
+          path: report
+          retention-days: 7
