@@ -247,6 +247,14 @@ for step in ${STEPS:-load units again input menu map faults full crashed player}
 		game first-map 75 -metal -maxplayers 20 +cl_disablehtmlmotd 1 +sv_lan 1 +sv_cheats 1 +map de_dust2 +exec player.cfg
 		game first-modes 90 -metal -maxplayers 12 +cl_disablehtmlmotd 1 +sv_lan 1 +sv_cheats 1 +exec modes.cfg
 		for k in menu map modes; do say "  first-$k"; tr -d '\r' < "$R/first-$k/game.log" | grep -a "probe:" | cut -c1-220 | sort -k5 | uniq -c -f4 | tail -12 | while read -r l; do say "    $l"; done; done ;;
+	starts)
+		# Many starts of a map in a row: a fault of the GPU is rare
+		mkdir -p "$R/starts"; cd "$G"; n=0
+		for i in $(seq ${STARTS:-14}); do
+			rm -rf logs; ./cstrike_osx -game cstrike -noupdate -noservice -windowed -w 960 -h 540 -metal -maxplayers 12 +cl_disablehtmlmotd 1 +sv_lan 1 +map de_dust2 > /dev/null 2>&1 & p=$!
+			sleep 17; kill $p; sleep 2; kill -9 $(ps -axo pid,command | awk '/[c]strike_osx/ { print $1 }') 2> /dev/null; sleep 1; cp logs/goldclient.log "$R/starts/$i.log"
+			grep -aq "not finished by the GPU" "$R/starts/$i.log" && n=$((n + 1)); grep -aq "shader world" "$R/starts/$i.log" || say "    start $i: the map was not drawn"
+		done; cd "$HERE"; say "starts of a map: ${STARTS:-14}, faults of the GPU in $n" ;;
 	fatal) game fault-fatal 40 -nomessagebox +crash_test fatal ;;
 	menu)
 		game menu-default 28
