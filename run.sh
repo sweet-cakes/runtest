@@ -160,7 +160,7 @@ motd() {
 	printf 'http://127.0.0.1:8080/' > "$G/cstrike/motd_url.txt"; printf 'http://127.0.0.1:81/' > "$G/cstrike/motd_none.txt"
 	printf '<html><body bgcolor=#222222><font color=#ffa000><h1>Rules of the server</h1>Text of the server<br><iframe src="http://127.0.0.1:8080/second" width=400 height=150></iframe></body></html>' > "$G/cstrike/motd_text.txt"
 	for k in ${MOTD:-url}; do
-		cd "$G"; rm -rf logs; ./cstrike_osx -game cstrike -noupdate -noservice -loglevel debug -windowed -w 1280 -h 720 -maxplayers 2 +sv_lan 1 +motdfile motd_$k.txt +map de_dust2 > "$o/$k-terminal.txt" 2>&1 & p=$!
+		cd "$G"; rm -rf logs; ./cstrike_osx -game cstrike -noupdate -noservice -loglevel debug -windowed -w 1280 -h 720 $RENDER -maxplayers 2 +sv_lan 1 +motdfile motd_$k.txt +map de_dust2 > "$o/$k-terminal.txt" 2>&1 & p=$!
 		for n in $(seq 40); do grep -aq "HTML:\|webhelper" logs/goldclient.log 2> /dev/null && [ $n -gt 12 ] && break; sleep 1; done; sleep 6; screencapture -x "$o/$k-1.png"
 		[ $k = url ] && while read -r n x y t; do echo "== $n" >> "$o/server.txt"; "$W/input" $x $y $t >> "$o/input.txt" 2>&1; sleep 1.5; screencapture -x "$o/url-$n.png"; done < "$HERE/clicks"
 		{ ps -axo pid,ppid,pcpu,rss,command | grep -iE "[w]ebhelper|[c]strike_osx|[W]ebKit"; } > "$o/$k-processes.txt"
@@ -251,7 +251,7 @@ for step in ${STEPS:-load units again input menu map faults full crashed player}
 		# Many starts of a map in a row: a fault of the GPU is rare
 		mkdir -p "$R/starts"; cd "$G"; n=0
 		for i in $(seq ${STARTS:-14}); do
-			rm -rf logs; ./cstrike_osx -game cstrike -noupdate -noservice -windowed -w 960 -h 540 -metal -maxplayers 12 +cl_disablehtmlmotd 1 +sv_lan 1 +map de_dust2 > /dev/null 2>&1 & p=$!
+			rm -rf logs; ./cstrike_osx -game cstrike -noupdate -noservice -loglevel debug -windowed -w 960 -h 540 -metal -maxplayers 12 +cl_disablehtmlmotd 1 +sv_lan 1 +map de_dust2 > /dev/null 2>&1 & p=$!
 			sleep 17; kill $p; sleep 2; kill -9 $(ps -axo pid,command | awk '/[c]strike_osx/ { print $1 }') 2> /dev/null; sleep 1; cp logs/goldclient.log "$R/starts/$i.log"
 			grep -aq "not finished by the GPU" "$R/starts/$i.log" && n=$((n + 1)); grep -aq "shader world" "$R/starts/$i.log" || say "    start $i: the map was not drawn"
 		done; cd "$HERE"; say "starts of a map: ${STARTS:-14}, faults of the GPU in $n" ;;
@@ -261,6 +261,8 @@ for step in ${STEPS:-load units again input menu map faults full crashed player}
 			game sync$1-buffers$2-map 34 -metal -maxplayers 2 +cl_disablehtmlmotd 1 +sv_lan 1 +gl_vsync $1 +map de_dust2
 			for k in menu map; do tr -d '\r' < "$R/sync$1-buffers$2-$k/game.log" | grep -a "probe:.*frames a second" | tail -3 | sed "s/^.*probe:/sync $1, $2 buffers, $k:/" | while read -r l; do say "    $l"; done; done
 		done; unset GC_DRAWABLES ;;
+	radar) for k in metal gl31; do game radar-$k 60 -$k -maxplayers 12 +cl_disablehtmlmotd 1 +sv_lan 1 +sv_cheats 1 +hud_radar 1 +map de_dust2 +exec radar.cfg; done ;;
+	motdmetal) RENDER=-metal motd ;;
 	fatal) game fault-fatal 40 -nomessagebox +crash_test fatal ;;
 	menu)
 		game menu-default 28
