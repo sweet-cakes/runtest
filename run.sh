@@ -272,6 +272,15 @@ for step in ${STEPS:-load units again input menu map faults full crashed player}
 			for n in $(seq 300); do [ "$(grep -c PAGE "$o/server.txt")" -gt $b ] && break; sleep 0.2; done; sleep 1.5; screencapture -x "$o/$k.png"
 			kill -9 $(ps -axo pid,command | awk '/[c]strike_osx/ { print $1 }') 2> /dev/null; for n in $(seq 50); do pgrep -x webhelper > /dev/null || break; sleep 0.2; done; cp logs/goldclient.log "$o/$k.log"; cd "$HERE"
 		done; kill $s; grep -vE "favicon" "$o/server.txt" | while read -r l; do say "    $l"; done ;;
+	hangkill)
+		# A hung game killed alone: what the launcher does then
+		o=$R/hangkill; mkdir -p "$o"; cd "$G"; rm -rf logs crashdumps; printf 'alias w5 "wait;wait;wait;wait;wait"\nalias w20 "w5;w5;w5;w5"\nw20\nw20\ncrash_test hang 120\n' > cstrike/hang2.cfg
+		./cstrike_osx -game cstrike -noupdate -noservice -diagnostics -loglevel debug -windowed -w 960 -h 540 -nomessagebox +exec hang2.cfg > "$o/terminal.txt" 2>&1 & p=$!
+		for n in $(seq 60); do grep -aq 'dump held' logs/goldclient.log 2> /dev/null && break; sleep 1; done
+		look() { say "    $1:"; ps -axo pid,ppid,pgid,stat,etime,command | grep "[c]strike_osx" | cut -c1-90 | while read -r l; do say "      $l"; done; }
+		look before; c=$(ps -axo pid=,ppid= | awk -v p=$p '$2 == p { print $1 }' | tail -1); say "    launcher $p, game $c"; kill -9 $c; say "    kill: $?"; sleep 1; look "a second later"; sample $p 1 -file "$o/launcher.txt" > /dev/null 2>&1; sleep 6; look "seven seconds later"
+		cp logs/goldclient.log "$o/game.log"; cp -R crashdumps "$o/"; tr -d '\r' < logs/goldclient.log | grep -aE "Startup|CrashDump" | tail -4 | cut -c1-200 | while read -r l; do say "    $l"; done; kill -9 $p $c 2> /dev/null; cd "$HERE"
+		sed -n '/Call graph/,/Total number/p' "$o/launcher.txt" | head -60 | while IFS= read -r l; do say "$l"; done ;;
 	radar) for k in metal gl31; do game radar-$k 90 -$k -maxplayers 12 +cl_disablehtmlmotd 1 +sv_lan 1 +sv_cheats 1 +exec radar.cfg; done ;;
 	motdmetal) RENDER=-metal motd ;;
 	nogl)
