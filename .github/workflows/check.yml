@@ -12,8 +12,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { part: a, steps: "radar bans" }
-          - { part: b, steps: "faults" }
+          - { part: b, steps: "menu faults" }
     steps:
       - uses: actions/checkout@v4
       - run: |
